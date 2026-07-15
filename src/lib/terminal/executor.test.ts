@@ -56,7 +56,11 @@ describe("execute — redirect writes to the VFS overlay (CMD-04)", () => {
 
 describe("execute — cmatrix/tetris rejected in any pipeline position (CMD-05, no admite pipes)", () => {
   it("rejects cmatrix in the last position of a pipeline (no admite pipes)", () => {
-    const pipeline = parsePipeline("ls | cmatrix");
+    // Uses `echo` (a real Phase 2 command) rather than `ls` as the producer stage —
+    // `ls` is still a D-02 placeholder stub returning `not implemented` (real body
+    // deferred to Phase 3), which would short-circuit the pipeline before the
+    // cmatrix rejection check is ever reached.
+    const pipeline = parsePipeline("echo hi | cmatrix");
     const result = execute(pipeline, makeCtx());
     expect(result).toEqual({
       kind: "error",
