@@ -10,7 +10,7 @@ interface BaseNode {
 
 export interface DirNode extends BaseNode {
   type: "dir";
-  children: VFSNode[];
+  children: Record<string, VFSNode>;
 }
 
 export interface FileNode extends BaseNode {

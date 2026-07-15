@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { buildTree } from "./build-tree";
+
+describe("buildTree", () => {
+  it("includes the README.md node at /home/tonatiuham/README.md with frontmatter stripped", async () => {
+    const root = await buildTree();
+    const home = root.children["home"];
+    expect(home?.type).toBe("dir");
+    if (home?.type !== "dir") return;
+
+    const tonatiuham = home.children["tonatiuham"];
+    expect(tonatiuham?.type).toBe("dir");
+    if (tonatiuham?.type !== "dir") return;
+
+    const readme = tonatiuham.children["README.md"];
+    expect(readme?.type).toBe("file");
+    if (readme?.type === "file") {
+      expect(readme.content).toContain("tonatiuham");
+      expect(readme.content).not.toContain("title:"); // frontmatter must be stripped
+    }
+  });
+
+  it("guards against a silently-empty glob match (regression guard for CRITICAL-3)", async () => {
+    const root = await buildTree();
+    expect(root.type).toBe("dir");
+    expect(Object.keys(root.children).length).toBeGreaterThan(0);
+  });
+});
