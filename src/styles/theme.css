@@ -1,0 +1,8 @@
+/* Terminal color theme — variables TBD */
+:root {
+  --color-bg: #000000;
+  --color-fg: #00ff00;
+  --color-prompt: #00ff00;
+  --color-error: #ff0000;
+  --font-mono: "JetBrains Mono", monospace;
+}
