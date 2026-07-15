@@ -5,5 +5,5 @@ export const ROOT: DirNode = {
   name: "/",
   type: "dir",
   locked: true,
-  children: [], // populated at build time by build-tree.ts
+  children: {}, // populated at build time by build-tree.ts
 };
