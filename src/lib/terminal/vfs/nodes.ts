@@ -5,17 +5,23 @@ export type NodeType = "dir" | "file" | "executable" | "binary";
 interface BaseNode {
   name: string;
   type: NodeType;
-  locked?: boolean;
 }
 
 export interface DirNode extends BaseNode {
   type: "dir";
   children: Record<string, VFSNode>;
+  // true only for the real root "/" — blocks navigation above /home
+  restricted?: boolean;
+  restrictedMessage?: string;
+  // Prepended by `ls` on escalating trap directories (e.g. area51/) — see VFS-01
+  listingMessage?: string;
 }
 
 export interface FileNode extends BaseNode {
   type: "file";
   content: string;
+  // true for .secret-files-style entries: hidden from `ls`, visible via `ls -a`
+  hidden?: boolean;
 }
 
 export interface ExecutableNode extends BaseNode {
@@ -27,7 +33,7 @@ export interface ExecutableNode extends BaseNode {
 export interface BinaryNode extends BaseNode {
   type: "binary";
   // Behavior on `cat` is TBD (reject / download / open-tab)
-  url?: string;
+  downloadUrl?: string;
 }
 
 export type VFSNode = DirNode | FileNode | ExecutableNode | BinaryNode;
