@@ -104,3 +104,15 @@ None - no external service configuration required.
 ---
 *Phase: 01-foundation*
 *Completed: 2026-07-15*
+
+## Self-Check: PASSED
+
+- FOUND: astro.config.mjs
+- FOUND: tsconfig.json
+- FOUND: package.json
+- FOUND: .planning/phases/01-foundation/01-01-SUMMARY.md
+- FOUND commit: 36c53e9 (Task 1)
+- FOUND commit: 7cf7abb (SUMMARY commit)
+- OK: astro.config.mjs contains `integrations: [react()]`
+- OK: tsconfig.json contains `"jsx": "react-jsx"`
+- OK: package.json contains `"vitest"`
