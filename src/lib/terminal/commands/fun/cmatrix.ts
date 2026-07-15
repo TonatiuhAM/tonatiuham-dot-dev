@@ -4,5 +4,7 @@ import type { Command } from "../types";
 export const cmatrix: Command = {
   name: "cmatrix",
   description: "Matrix rain animation",
-  execute(_ctx) {},
+  execute(_args, _stdin, _ctx) {
+    return { kind: "error", message: "not implemented" };
+  },
 };
