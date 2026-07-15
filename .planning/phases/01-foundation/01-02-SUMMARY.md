@@ -12,6 +12,7 @@ provides:
   - Terminal.tsx renders visible placeholder text (no longer `return null`)
   - index.astro mounts Terminal via client:only="react" with viewport-fit=cover meta tag
   - theme.css includes env(safe-area-inset-bottom) rule for iOS home-indicator
+  - Confirmed in a real browser: zero hydration-mismatch warnings, no NoMatchingRenderer error
 affects: [01-03, phase-03-terminal-ui]
 
 # Tech tracking
@@ -33,29 +34,23 @@ key-decisions:
 patterns-established:
   - "Pattern: iOS safe-area handling via env(safe-area-inset-bottom) on body + viewport-fit=cover meta tag"
 
-requirements-completed: [FOUN-05]
-# FOUN-02 is NOT yet complete — its browser-only proof point (Task 2, checkpoint:human-verify)
-# is pending human verification. Do not mark FOUN-02 complete until Task 2 is confirmed.
+requirements-completed: [FOUN-02, FOUN-05]
 
 # Metrics
-duration: ~10min (Task 1 only; Task 2 pending)
-completed: PENDING (Task 2 checkpoint awaiting human verification)
+duration: ~15min
+completed: 2026-07-15
 ---
 
-# Phase 1 Plan 2: Terminal Placeholder + iOS Safe-Area Summary (INTERIM — Task 2 pending)
+# Phase 1 Plan 2: Terminal Placeholder + iOS Safe-Area Summary
 
-**Terminal.tsx renders visible placeholder text, index.astro mounts it via client:only="react" with viewport-fit=cover, theme.css adds env(safe-area-inset-bottom) — Task 1 complete, Task 2 (browser hydration check) awaiting human verification.**
-
-## Status
-
-This is an **interim summary**. Task 1 (automated implementation) is complete and committed. Task 2 is a `type="checkpoint:human-verify"` with `gate="blocking"` — it requires a human to run `npm run dev`, open the local URL in a real browser, and confirm zero hydration-mismatch warnings in devtools console. This cannot be fabricated or automated by the executor. Execution is paused here pending that verification.
+**Terminal.tsx renders visible placeholder text, mounted client-only via `client:only="react"` with zero hydration mismatches (confirmed in a real browser), plus iOS safe-area meta tag and CSS rule.**
 
 ## Performance
 
-- **Duration so far:** ~10 min (Task 1 only)
+- **Duration:** ~15 min
 - **Started:** 2026-07-15T15:44:57Z (approx, from STATE.md)
-- **Task 1 completed:** 2026-07-15T15:51:00Z (approx)
-- **Tasks:** 1/2 completed (Task 2 blocked on human verification)
+- **Completed:** 2026-07-15 (Task 2 human verification approved)
+- **Tasks:** 2/2 completed
 - **Files modified:** 3
 
 ## Accomplishments
@@ -63,12 +58,16 @@ This is an **interim summary**. Task 1 (automated implementation) is complete an
 - `index.astro` mounts `<Terminal client:only="react" />` (explicit framework hint, avoids silent-failure mode documented in RESEARCH.md Pitfall 4) and includes `<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />`
 - `theme.css` adds a `body { padding-bottom: env(safe-area-inset-bottom); }` rule below the existing `:root` block
 - `npx astro build` verified to exit 0 with all three edits in place
+- Human browser verification (Task 2) confirmed: "Terminal loading..." text visible, zero hydration-mismatch warnings in devtools console, no `NoMatchingRenderer` error — FOUN-02's browser-only proof point is satisfied
 
 ## Task Commits
 
-1. **Task 1: Implement Terminal placeholder + iOS-safe index.astro + theme.css** - `2289fa5` (feat)
+Each task was committed atomically:
 
-Task 2 (checkpoint:human-verify) has no commit yet — no file changes are expected from it, only human confirmation.
+1. **Task 1: Implement Terminal placeholder + iOS-safe index.astro + theme.css** - `2289fa5` (feat)
+2. **Task 2: Verify hydration-free mount in a real browser** - no commit (manual browser-only verification, no file changes; human approved via checkpoint resume signal)
+
+**Interim documentation commit:** `f60d198` (docs: interim SUMMARY.md, now superseded by this final version)
 
 ## Files Created/Modified
 - `src/components/terminal/Terminal.tsx` - Returns visible placeholder `<div>Terminal loading...</div>` instead of `null`
@@ -81,40 +80,39 @@ Task 2 (checkpoint:human-verify) has no commit yet — no file changes are expec
 
 ## Deviations from Plan
 
-None - Task 1 executed exactly as written. Also ran `npm install` in the worktree (not a plan task) because `node_modules` in this fresh worktree checkout did not yet contain the Astro/React binaries needed to run `npx astro build` for verification — this is expected worktree setup, not a deviation from plan content, and installed no new packages beyond what `01-01-PLAN.md`'s `package.json` already specifies.
+None - plan executed exactly as written. Also ran `npm install` in the worktree (not a plan task) because `node_modules` in this fresh worktree checkout did not yet contain the Astro/React binaries needed to run `npx astro build` for verification — this is expected worktree setup, not a deviation from plan content, and installed no new packages beyond what `01-01-PLAN.md`'s `package.json` already specifies.
 
 ## Issues Encountered
 
-None for Task 1. Build verification (`npx astro build`) passed cleanly; `dist/` and `.astro/` were removed after the build per the verify command.
+None. Build verification (`npx astro build`) passed cleanly; `dist/` and `.astro/` were removed after the build per the verify command. Browser verification (Task 2) passed on first check — human confirmed all three acceptance criteria.
 
-## Checkpoint: Task 2 — Browser Hydration Verification (BLOCKING, PENDING)
+## Checkpoint: Task 2 — Browser Hydration Verification (RESOLVED — APPROVED)
 
 **What was built:** Terminal placeholder island mounting via `client:only="react"`, plus iOS safe-area meta tag and CSS rule (all committed in `2289fa5`).
 
-**How to verify (human action required):**
-1. Run `npm run dev` from the project root.
-2. Open the printed local URL (typically `http://localhost:4321`) in a browser.
-3. Open devtools console.
-4. Confirm all three:
-   - The page body shows the text "Terminal loading..." somewhere on screen.
-   - The console shows zero hydration-mismatch warnings/errors (search for "Hydration" or "mismatch").
-   - No `NoMatchingRenderer` or "Unable to render" error appears anywhere.
+**Verification performed by human:**
+1. Ran `npm run dev`, opened the printed local URL in a browser.
+2. Opened devtools console.
+3. Confirmed all three:
+   - "Terminal loading..." text visible on screen.
+   - Zero hydration-mismatch warnings/errors in console.
+   - No `NoMatchingRenderer` or "Unable to render" error.
 
-**Resume signal:** Type "approved" if all three checks pass, or describe exactly what you saw if any check fails.
+**Outcome:** Approved — "Terminal loading" text is visible and everything looks good; all three checkpoint criteria pass.
 
-**Acceptance criteria (not yet confirmed):**
-- [ ] Browser console has zero hydration-mismatch warnings/errors
-- [ ] "Terminal loading..." text is visible on the page
-- [ ] No `NoMatchingRenderer` error appears
+**Acceptance criteria (confirmed):**
+- [x] Browser console has zero hydration-mismatch warnings/errors
+- [x] "Terminal loading..." text is visible on the page
+- [x] No `NoMatchingRenderer` error appears
 
 ## User Setup Required
 
-None - no external service configuration required. Only a manual browser check (Task 2 above) is needed to unblock plan completion.
+None - no external service configuration required.
 
 ## Next Phase Readiness
 
-Task 1's changes are committed and build-verified. Plan 01-02 is NOT complete until Task 2's human verification is confirmed (FOUN-02's browser-only proof point). Once confirmed, this SUMMARY.md should be updated to reflect full completion and both FOUN-02 and FOUN-05 marked complete.
+FOUN-02 and FOUN-05 are both fully satisfied. Terminal.tsx placeholder is ready to be fully replaced with real terminal UI in Phase 3. No blockers for 01-03 or subsequent phases.
 
 ---
 *Phase: 01-foundation*
-*Status: INTERIM — Task 1 complete, Task 2 pending human verification*
+*Completed: 2026-07-15*
