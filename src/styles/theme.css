@@ -6,3 +6,8 @@
   --color-error: #ff0000;
   --font-mono: "JetBrains Mono", monospace;
 }
+
+/* iOS safe-area: keep content clear of the home-indicator region */
+body {
+  padding-bottom: env(safe-area-inset-bottom);
+}
