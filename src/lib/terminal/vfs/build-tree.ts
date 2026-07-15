@@ -15,7 +15,14 @@ const files = import.meta.glob<MarkdownInstance<Record<string, unknown>>>(
 const GLOB_PREFIX = "../../../content/vfs/";
 
 export async function buildTree(): Promise<DirNode> {
-  const root: DirNode = { name: "/", type: "dir", locked: true, children: {} };
+  const root: DirNode = {
+    name: "/",
+    type: "dir",
+    restricted: true,
+    restrictedMessage:
+      "Se que te mata la curiosidad, pero verdaderamente no hay NADA que ver ;)",
+    children: {},
+  };
 
   for (const [key, mod] of Object.entries(files)) {
     const relative = key.startsWith(GLOB_PREFIX) ? key.slice(GLOB_PREFIX.length) : key;
