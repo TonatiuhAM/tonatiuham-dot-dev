@@ -25,7 +25,7 @@ export function makeTestTree(): DirNode {
                   "about.md": {
                     name: "about.md",
                     type: "file",
-                    content: "# About\nTest content",
+                    content: "# About\nI use Linux and Hyprland daily.\nTest content",
                   },
                 },
               },
