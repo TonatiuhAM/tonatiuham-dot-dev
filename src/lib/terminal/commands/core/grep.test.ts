@@ -14,7 +14,7 @@ function makeTestContext(): TerminalContext {
 describe("grep", () => {
   it("standalone mode: reads a VFS file by argument and returns only matching lines", () => {
     const ctx = makeTestContext();
-    const result = grep.execute(["Linux", "about.md"], "", ctx);
+    const result = grep.execute(["Linux", "personal/about.md"], "", ctx);
     expect(result).toEqual({
       kind: "text",
       content: "I use Linux and Hyprland daily.",
