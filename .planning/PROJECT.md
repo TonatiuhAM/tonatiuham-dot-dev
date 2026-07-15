@@ -14,14 +14,14 @@ Que el terminal funcione de verdad: comandos que responden correctamente, un VFS
 
 - ✓ Scaffold Astro + TypeScript strict — existente
 - ✓ Diseño de specs completo (parser, VFS, comandos, diseño general) — documentado en `Especificaciones/`
+- ✓ FOUN-01 a FOUN-05 — Validado en Phase 1 (Foundation): `@astrojs/react` instalado y wireado, Terminal monta con `client:only="react"` sin hydration mismatches, `buildTree()` lee `src/content/vfs/**/*.md` en build time (probado con Vitest), iOS safe-area (`viewport-fit=cover` + `env(safe-area-inset-bottom)`) implementado
 
 ### Active
 
 **Motor del terminal (kernel TypeScript puro):**
 - [ ] Lexer/tokenizer: WORD, PIPE, REDIRECT_OUT, REDIRECT_APPEND, EOF
 - [ ] Parser sintáctico → AST Pipeline (gramática: pipeline := command (PIPE command)*)
-- [ ] VFS: nodos File/Dir/Binary + resolvePath() + getNode() + overlay de escritura
-- [ ] Build-tree: lee `src/content/vfs/**` con import.meta.glob → árbol en build time
+- [ ] VFS: nodos File/Dir/Binary + resolvePath() + getNode() + overlay de escritura (build-tree ya construye el árbol de solo-lectura; falta la clase VFS con resolve/ls/cd/cat)
 - [ ] Registro de comandos (registry.ts) con contrato `execute(args, stdin, ctx) → CommandResult`
 - [ ] Executor: ejecuta pipelines completos (etapas secuenciales stdin→stdout)
 
@@ -121,4 +121,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-14 after initialization*
+*Last updated: 2026-07-15 after Phase 1 (Foundation) completion*
