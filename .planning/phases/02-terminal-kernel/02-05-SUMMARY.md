@@ -132,3 +132,16 @@ None beyond the plan's own pre-declared threat register (T-2-02 mitigated via `s
 ---
 *Phase: 02-terminal-kernel*
 *Completed: 2026-07-15*
+
+## Self-Check: PASSED
+
+- `src/lib/terminal/commands/core/echo.ts` — FOUND
+- `src/lib/terminal/commands/core/echo.test.ts` — FOUND
+- `src/lib/terminal/commands/core/grep.ts` — FOUND
+- `src/lib/terminal/commands/core/grep.test.ts` — FOUND
+- `.planning/phases/02-terminal-kernel/02-05-SUMMARY.md` — FOUND
+- Commit `bea1b12` (test: echo RED) — FOUND in git log
+- Commit `15444ad` (feat: echo GREEN) — FOUND in git log
+- Commit `54de039` (test: grep RED) — FOUND in git log
+- Commit `2c47b8e` (feat: grep GREEN) — FOUND in git log
+- Commit `57d10bb` (docs: SUMMARY) — FOUND in git log
