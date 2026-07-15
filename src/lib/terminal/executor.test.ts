@@ -1,0 +1,97 @@
+// Integration tests for execute() — proves CMD-03 (stdin/stdout pipeline threading),
+// CMD-04 (redirect-to-overlay), and CMD-05 (cmatrix/tetris pipeline rejection) end-to-end,
+// exercising ROADMAP.md's Phase 2 success criteria #4 and #5.
+import "./commands/init";
+import { describe, expect, it, vi } from "vitest";
+import { execute } from "./executor";
+import { parse } from "./parser/parser";
+import { makeTestVFS } from "./vfs/test-helpers";
+import type { VFS } from "./vfs/vfs";
+import type { TerminalContext } from "./commands/types";
+import type { Pipeline } from "./parser/types";
+
+function makeCtx(vfs: VFS = makeTestVFS()): TerminalContext {
+  return { vfs, print: vi.fn(), clear: vi.fn() };
+}
+
+function parsePipeline(input: string): Pipeline {
+  const pipeline = parse(input);
+  if ("kind" in pipeline) {
+    throw new Error(`expected a valid pipeline, got ParseError: ${pipeline.message}`);
+  }
+  return pipeline;
+}
+
+describe("execute — pipeline stdin/stdout threading (CMD-03)", () => {
+  it("runs a two-command pipeline (echo hello | grep hello) synchronously end-to-end", () => {
+    const pipeline = parsePipeline("echo hello | grep hello");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({ kind: "text", content: "hello" });
+  });
+
+  it("threads stdin through the pipeline even when the final stage filters everything out", () => {
+    const pipeline = parsePipeline("echo hello | grep goodbye");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({ kind: "text", content: "" });
+  });
+
+  it("runs a single command with no pipe as the baseline case", () => {
+    const pipeline = parsePipeline("echo hi");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({ kind: "text", content: "hi" });
+  });
+});
+
+describe("execute — redirect writes to the VFS overlay (CMD-04)", () => {
+  it("writes stdout to the overlay via redirect and prints nothing to the screen", () => {
+    const vfs = makeTestVFS();
+    const pipeline = parsePipeline("echo hello > out.txt");
+    const result = execute(pipeline, makeCtx(vfs));
+    expect(result).toEqual({ kind: "text", content: "" });
+
+    const catResult = vfs.cat("out.txt");
+    expect(catResult).toEqual({ ok: true, content: "hello" });
+  });
+});
+
+describe("execute — cmatrix/tetris rejected in any pipeline position (CMD-05, no admite pipes)", () => {
+  it("rejects cmatrix in the last position of a pipeline (no admite pipes)", () => {
+    const pipeline = parsePipeline("ls | cmatrix");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "error",
+      message: "cmatrix: no admite pipes ni redirección",
+    });
+  });
+
+  it("rejects tetris in the first position of a pipeline — regression guard against an !isLast-only implementation (no admite pipes)", () => {
+    const pipeline = parsePipeline("tetris | cat");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "error",
+      message: "tetris: no admite pipes ni redirección",
+    });
+  });
+});
+
+describe("execute — unknown command early exit", () => {
+  it("stops the pipeline immediately when the first stage is not found, never running later stages", () => {
+    const pipeline = parsePipeline("nonexistent | echo hi");
+    const ctx = makeCtx();
+    const result = execute(pipeline, ctx);
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: command not found: nonexistent",
+    });
+    expect(ctx.print).not.toHaveBeenCalled();
+    expect(ctx.clear).not.toHaveBeenCalled();
+  });
+});
+
+describe("execute — empty pipeline is a silent no-op (regression guard for CONCERNS.md's documented bug)", () => {
+  it("returns an empty text result for empty input, never a phantom command-not-found error", () => {
+    const pipeline = parsePipeline("");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({ kind: "text", content: "" });
+  });
+});
