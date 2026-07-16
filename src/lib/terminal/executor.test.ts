@@ -11,7 +11,7 @@ import type { TerminalContext } from "./commands/types";
 import type { Pipeline } from "./parser/types";
 
 function makeCtx(vfs: VFS = makeTestVFS()): TerminalContext {
-  return { vfs, print: vi.fn(), clear: vi.fn() };
+  return { vfs, print: vi.fn(), clear: vi.fn(), history: [] };
 }
 
 function parsePipeline(input: string): Pipeline {

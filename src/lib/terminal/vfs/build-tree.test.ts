@@ -25,4 +25,25 @@ describe("buildTree", () => {
     expect(root.type).toBe("dir");
     expect(Object.keys(root.children).length).toBeGreaterThan(0);
   });
+
+  it("includes cv_actualizado.pdf as a BinaryNode reachable at /home/tonatiuham/profession/cv_actualizado.pdf", async () => {
+    const root = await buildTree();
+    const home = root.children["home"];
+    expect(home?.type).toBe("dir");
+    if (home?.type !== "dir") return;
+
+    const tonatiuham = home.children["tonatiuham"];
+    expect(tonatiuham?.type).toBe("dir");
+    if (tonatiuham?.type !== "dir") return;
+
+    const profession = tonatiuham.children["profession"];
+    expect(profession?.type).toBe("dir");
+    if (profession?.type !== "dir") return;
+
+    const pdf = profession.children["cv_actualizado.pdf"];
+    expect(pdf?.type).toBe("binary");
+    if (pdf?.type === "binary") {
+      expect(pdf.downloadUrl).toBe("/cv_actualizado.pdf");
+    }
+  });
 });

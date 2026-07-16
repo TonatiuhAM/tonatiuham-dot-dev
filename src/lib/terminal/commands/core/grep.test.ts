@@ -8,6 +8,7 @@ function makeTestContext(): TerminalContext {
     vfs: makeTestVFS(),
     print: () => {},
     clear: () => {},
+    history: [],
   };
 }
 
