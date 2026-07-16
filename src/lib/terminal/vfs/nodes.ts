@@ -5,6 +5,11 @@ export type NodeType = "dir" | "file" | "executable" | "binary";
 interface BaseNode {
   name: string;
   type: NodeType;
+  // true for dotfile-style entries: hidden from `ls`/`tree`, visible via
+  // `ls -a`. Lives on the base (not just FileNode) because the spec's hidden
+  // trap entry (/home/.secret-files/, Especificaciones/vfs.md #3) is a
+  // DIRECTORY — hiding must work for every node type.
+  hidden?: boolean;
 }
 
 export interface DirNode extends BaseNode {
@@ -20,8 +25,6 @@ export interface DirNode extends BaseNode {
 export interface FileNode extends BaseNode {
   type: "file";
   content: string;
-  // true for .secret-files-style entries: hidden from `ls`, visible via `ls -a`
-  hidden?: boolean;
 }
 
 export interface ExecutableNode extends BaseNode {

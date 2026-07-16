@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildTree } from "./build-tree";
+import { buildTree, isHiddenName } from "./build-tree";
+
+describe("isHiddenName", () => {
+  it("marks dot-prefixed on-disk names as hidden (WR-05)", () => {
+    expect(isHiddenName(".secret-files")).toBe(true);
+    expect(isHiddenName(".secret.txt")).toBe(true);
+  });
+
+  it("does not mark regular names as hidden", () => {
+    expect(isHiddenName("about.md")).toBe(false);
+    expect(isHiddenName("personal")).toBe(false);
+  });
+});
 
 describe("buildTree", () => {
   it("includes the README.md node at /home/tonatiuham/README.md with frontmatter stripped", async () => {

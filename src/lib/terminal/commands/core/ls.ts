@@ -8,7 +8,9 @@ export function buildEntries(
   showHidden: boolean,
 ): { text: string; variant: LineVariant }[] {
   return nodes
-    .filter((node) => showHidden || !(node.type === "file" && node.hidden === true))
+    // `hidden` lives on BaseNode, so the filter is type-agnostic — the spec's
+    // hidden trap entry (/home/.secret-files/) is a directory (WR-05).
+    .filter((node) => showHidden || node.hidden !== true)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((node) => ({
       text: node.name,

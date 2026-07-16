@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeTestVFS } from "../../vfs/test-helpers";
-import { ls } from "./ls";
+import { buildEntries, ls } from "./ls";
+import type { VFSNode } from "../../vfs/nodes";
 import type { TerminalContext } from "../types";
 
 function makeTestContext(): TerminalContext {
@@ -51,6 +52,20 @@ describe("ls", () => {
         { text: "personal", variant: "dir" },
       ],
     });
+  });
+
+  it("buildEntries hides hidden DIRECTORIES too, not just files (WR-05 regression)", () => {
+    // The spec's hidden trap entry (/home/.secret-files/) is a directory —
+    // the hidden filter must be type-agnostic.
+    const nodes: VFSNode[] = [
+      { name: ".secret-files", type: "dir", children: {}, hidden: true },
+      { name: "visible.md", type: "file", content: "x" },
+    ];
+    expect(buildEntries(nodes, false)).toEqual([{ text: "visible.md", variant: "default" }]);
+    expect(buildEntries(nodes, true)).toEqual([
+      { text: ".secret-files", variant: "dir" },
+      { text: "visible.md", variant: "default" },
+    ]);
   });
 
   it("returns a translated not-found error for a missing path", () => {

@@ -21,6 +21,14 @@ const binaryFiles = import.meta.glob("../../../content/vfs/**/*.pdf");
 // passed into import.meta.glob itself.
 const GLOB_PREFIX = "../../../content/vfs/";
 
+// Dotfile convention: an on-disk name starting with "." becomes a hidden VFS
+// node (omitted by `ls`/`tree`, visible via `ls -a`), matching the spec's
+// /home/.secret-files/ trap entry (Especificaciones/vfs.md #3). Exported so
+// the derivation rule has direct test coverage.
+export function isHiddenName(name: string): boolean {
+  return name.startsWith(".");
+}
+
 // Walks/creates the directory chain for every segment except the last
 // (the filename), returning the parent DirNode ready to receive a child.
 // Shared by both the .md and .pdf glob loops so directory-node construction
@@ -34,6 +42,7 @@ function walkToParent(root: DirNode, segments: string[]): DirNode {
       cursor = existing;
     } else {
       const next: DirNode = { name: seg, type: "dir", children: {} };
+      if (isHiddenName(seg)) next.hidden = true;
       cursor.children[seg] = next;
       cursor = next;
     }
@@ -62,6 +71,7 @@ export async function buildTree(): Promise<DirNode> {
       type: "file",
       content: mod.rawContent(), // frontmatter already stripped by Astro
     };
+    if (isHiddenName(filename)) fileNode.hidden = true;
     cursor.children[filename] = fileNode;
   }
 
@@ -76,6 +86,7 @@ export async function buildTree(): Promise<DirNode> {
       type: "binary",
       downloadUrl: "/" + filename,
     };
+    if (isHiddenName(filename)) binaryNode.hidden = true;
     cursor.children[filename] = binaryNode;
   }
 
