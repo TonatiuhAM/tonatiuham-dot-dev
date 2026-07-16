@@ -1,4 +1,56 @@
-// Root terminal component — composes Output + Input, owns the VFS instance
+// Root terminal component — composes Prompt + Output + Input, owns the VFS
+// instance. This is the single place in the app that imports commands/init
+// for its side effect (command registration) — no other file should.
+import "../../lib/terminal/commands/init";
+import { useEffect, useRef, useState } from "react";
+import { buildTree } from "../../lib/terminal/vfs/build-tree";
+import { VFS } from "../../lib/terminal/vfs/vfs";
+import { useCommandHistory } from "./hooks/useCommandHistory";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useTerminal } from "./hooks/useTerminal";
+import TerminalInput from "./TerminalInput";
+import TerminalOutput from "./TerminalOutput";
+import TerminalPrompt from "./TerminalPrompt";
+
 export default function Terminal() {
-  return <div>Terminal loading...</div>;
+  const [vfs, setVfs] = useState<VFS | null>(null);
+
+  // Resolves buildTree()'s Promise<DirNode> into a live VFS instance.
+  // import.meta.glob({ eager: true }) means this resolves within a
+  // microtask, so no visible loading UI is needed — the shell below
+  // renders unconditionally and useTerminal(null)'s submit safely no-ops
+  // during the brief unresolved window.
+  useEffect(() => {
+    buildTree().then((root) => setVfs(new VFS(root, ["home", "tonatiuham"])));
+  }, []);
+
+  const terminal = useTerminal(vfs);
+  const history = useCommandHistory(terminal.history);
+
+  // Auto-runs `fastfetch` exactly once, the first time `vfs` transitions
+  // from null to non-null. Guarded with a ref (not state) so React 18/19
+  // Strict-Mode's intentional dev double-invoke never runs it twice.
+  const hasRunFastfetch = useRef(false);
+  useEffect(() => {
+    if (vfs === null || hasRunFastfetch.current) return;
+    hasRunFastfetch.current = true;
+    terminal.submit("fastfetch");
+    // `terminal.submit` intentionally excluded from deps — it's a fresh
+    // closure every render (useTerminal isn't memoized), and including it
+    // would re-fire this effect (and the ref guard would then no-op it
+    // anyway, but omitting it keeps intent clear: this effect keys on vfs).
+  }, [vfs]);
+
+  // `enabled` is hardcoded true this phase — no pager/panel exists yet to
+  // gate against. Phase 4/6 will change this to
+  // `pagerOpen === null && activePanel === null` once those features land.
+  useKeyboardShortcuts({ onClear: terminal.clearOutput }, true);
+
+  return (
+    <div className="terminal">
+      <TerminalPrompt cwd={terminal.cwd} />
+      <TerminalOutput lines={terminal.lines} />
+      <TerminalInput onSubmit={terminal.submit} historyPrev={history.prev} historyNext={history.next} />
+    </div>
+  );
 }
