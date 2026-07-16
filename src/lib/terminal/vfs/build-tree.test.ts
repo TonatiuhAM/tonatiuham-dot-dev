@@ -38,6 +38,19 @@ describe("buildTree", () => {
     expect(Object.keys(root.children).length).toBeGreaterThan(0);
   });
 
+  it("injects cmatrix and tetris as ExecutableNodes at /home (WR-06 regression)", async () => {
+    const root = await buildTree();
+    const home = root.children["home"];
+    expect(home?.type).toBe("dir");
+    if (home?.type !== "dir") return;
+
+    const cmatrix = home.children["cmatrix"];
+    expect(cmatrix).toEqual({ name: "cmatrix", type: "executable", commandName: "cmatrix" });
+
+    const tetris = home.children["tetris"];
+    expect(tetris).toEqual({ name: "tetris", type: "executable", commandName: "tetris" });
+  });
+
   it("includes cv_actualizado.pdf as a BinaryNode reachable at /home/tonatiuham/profession/cv_actualizado.pdf", async () => {
     const root = await buildTree();
     const home = root.children["home"];

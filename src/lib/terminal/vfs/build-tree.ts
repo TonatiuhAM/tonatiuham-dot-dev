@@ -1,7 +1,7 @@
 // Reads src/content/vfs/** via import.meta.glob and builds the VFS tree
 // Each file path on disk becomes its corresponding VFS path
 import type { MarkdownInstance } from "astro";
-import type { BinaryNode, DirNode, FileNode } from "./nodes";
+import type { BinaryNode, DirNode, ExecutableNode, FileNode } from "./nodes";
 
 // Pattern argument must stay a string literal — Vite requires static
 // analyzability of import.meta.glob's first argument.
@@ -88,6 +88,27 @@ export async function buildTree(): Promise<DirNode> {
     };
     if (isHiddenName(filename)) binaryNode.hidden = true;
     cursor.children[filename] = binaryNode;
+  }
+
+  // Decorative executables at /home/ (Especificaciones/vfs.md, estructura.md
+  // rule 2): they must appear in `ls /home` like binaries in $PATH, but carry
+  // no behavior — commandName points at the registry, where the real logic
+  // lives. They can't come from the Markdown glob (they aren't content
+  // files), so they are injected here after the glob loops (WR-06).
+  const home = root.children["home"];
+  if (home?.type === "dir") {
+    const cmatrixNode: ExecutableNode = {
+      name: "cmatrix",
+      type: "executable",
+      commandName: "cmatrix",
+    };
+    const tetrisNode: ExecutableNode = {
+      name: "tetris",
+      type: "executable",
+      commandName: "tetris",
+    };
+    home.children["cmatrix"] = cmatrixNode;
+    home.children["tetris"] = tetrisNode;
   }
 
   return root;
