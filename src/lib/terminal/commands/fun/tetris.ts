@@ -5,6 +5,6 @@ export const tetris: Command = {
   name: "tetris",
   description: "Playable Tetris in the terminal",
   execute(_args, _stdin, _ctx) {
-    return { kind: "error", message: "not implemented" };
+    return { kind: "panel", panelType: "tetris" };
   },
 };
