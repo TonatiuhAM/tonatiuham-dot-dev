@@ -56,6 +56,17 @@ describe("computeHistoryNavigation", () => {
     });
   });
 
+  it("after a submit-driven reset (cursor back to null), prev recalls the NEW newest entry (WR-01 regression)", () => {
+    // Simulates: user recalls "cat about.md" (cursor 2), presses Enter — the
+    // submit grows history AND resets the cursor to null. The next Arrow-Up
+    // must recall the just-submitted command, not a stale mid-history entry.
+    const grownHistory = [...history, "cat about.md"];
+    expect(computeHistoryNavigation(grownHistory, null, "prev")).toEqual({
+      cursor: 3,
+      value: "cat about.md",
+    });
+  });
+
   it("never mutates the history array it receives", () => {
     const original = [...history];
     computeHistoryNavigation(history, null, "prev");

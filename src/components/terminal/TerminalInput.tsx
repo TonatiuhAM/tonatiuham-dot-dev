@@ -24,11 +24,15 @@ export default function TerminalInput({
   onSubmit,
   historyPrev,
   historyNext,
+  onHistoryReset,
   inputRef: externalRef,
 }: {
   onSubmit: (input: string) => void;
   historyPrev: () => string | undefined;
   historyNext: () => string | undefined;
+  // Resets the Arrow-Up recall cursor after every submit — real shells always
+  // restart history navigation from the newest entry after Enter.
+  onHistoryReset?: () => void;
   // Optional: lets a parent (Terminal.tsx) refocus this exact input when the
   // user clicks anywhere else in the terminal area.
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -61,6 +65,7 @@ export default function TerminalInput({
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter") {
       onSubmit(value);
+      onHistoryReset?.();
       setValue("");
       return;
     }

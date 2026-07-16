@@ -60,6 +60,7 @@ export default function Terminal() {
           onSubmit={terminal.submit}
           historyPrev={history.prev}
           historyNext={history.next}
+          onHistoryReset={history.reset}
           inputRef={inputRef}
         />
       </TerminalPrompt>
