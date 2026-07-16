@@ -52,8 +52,17 @@ export default function Terminal() {
     // renders last, at the bottom — matches the mental model of "history
     // above, cursor below" that a real terminal emulator has. Clicking
     // anywhere in this area (blank space or scrollback) returns focus to the
-    // live input, same as clicking inside a real terminal window.
-    <div className="terminal" onClick={() => inputRef.current?.focus()}>
+    // live input, same as clicking inside a real terminal window — EXCEPT
+    // when the click is the mouseup that ends a drag-selection: focusing the
+    // hidden input would collapse the selection before the user can copy it
+    // (WR-03), so a non-collapsed selection skips the refocus.
+    <div
+      className="terminal"
+      onClick={() => {
+        const sel = window.getSelection();
+        if (sel === null || sel.isCollapsed) inputRef.current?.focus();
+      }}
+    >
       <TerminalOutput lines={terminal.lines} />
       <TerminalPrompt cwd={terminal.cwd}>
         <TerminalInput
