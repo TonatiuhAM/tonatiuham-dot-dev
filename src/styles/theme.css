@@ -1,13 +1,67 @@
-/* Terminal color theme — variables TBD */
+/* Tokyo Night canonical palette (D-01) — the only color source in the
+   terminal's CSS; every semantic role below maps to one of these hexes. */
 :root {
-  --color-bg: #000000;
-  --color-fg: #00ff00;
-  --color-prompt: #00ff00;
-  --color-error: #ff0000;
+  --color-bg: #1a1b26;
+  --color-bg-secondary: #1f2335;
+  --color-fg: #c0caf5;
+  --color-blue: #7aa2f7;
+  --color-purple: #bb9af7;
+  --color-cyan: #7dcfff;
+  --color-green: #9ece6a;
+  --color-red: #f7768e;
+  --color-dim: #565f89;
   --font-mono: "JetBrains Mono", monospace;
 }
 
-/* iOS safe-area: keep content clear of the home-indicator region */
+/* Self-hosted JetBrains Mono — font-display: block (not swap) prevents the
+   ASCII banner's block characters from ever rendering misaligned in a
+   fallback font during the load window (STATE.md decision). */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+/* Semantic line-color utility classes consumed by the OutputLine component
+   (built in a later plan) — one class per LineVariant/terminal-link role. */
+.line-default {
+  color: var(--color-fg);
+}
+
+.line-error {
+  color: var(--color-red);
+}
+
+.line-success {
+  color: var(--color-green);
+}
+
+.line-dir {
+  color: var(--color-blue);
+}
+
+.line-executable {
+  color: var(--color-green);
+}
+
+.terminal-link {
+  color: var(--color-cyan);
+}
+
 body {
+  /* D-04: solid Tokyo Night fallback plus a subtle static gradient — no
+     wallpaper source exists yet, so this is the full v1 background. */
+  background: var(--color-bg);
+  background-image: radial-gradient(circle at top, var(--color-bg-secondary), var(--color-bg) 70%);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  /* Inert v2-wallpaper prep (D-04 "prepared now" allowance): blur(0px) has
+     zero visible effect today. This becomes a real blur once a wallpaper
+     background-image is introduced in a future phase. */
+  backdrop-filter: blur(0px);
+  /* iOS safe-area: keep content clear of the home-indicator region
+     (Phase 1 fix, preserved unchanged). */
   padding-bottom: env(safe-area-inset-bottom);
 }

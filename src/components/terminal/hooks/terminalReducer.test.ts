@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import type { CommandResult } from "../../../lib/terminal/commands/types";
+import {
+  commandResultToLines,
+  initialTerminalState,
+  terminalReducer,
+  type TerminalState,
+} from "./terminalReducer";
+
+describe("terminalReducer", () => {
+  describe("APPEND_LINES", () => {
+    it("assigns sequential ids starting at state.nextLineId", () => {
+      const state: TerminalState = { ...initialTerminalState, nextLineId: 5 };
+      const next = terminalReducer(state, {
+        type: "APPEND_LINES",
+        lines: [
+          { text: "a", variant: "default" },
+          { text: "b", variant: "default" },
+        ],
+      });
+      expect(next.lines.map((l) => l.id)).toEqual([5, 6]);
+      expect(next.nextLineId).toBe(7);
+    });
+
+    it("keeps only the most recent 500 lines after appending 600 across multiple dispatches", () => {
+      let state = initialTerminalState;
+      for (let batch = 0; batch < 6; batch++) {
+        const lines = Array.from({ length: 100 }, (_, i) => ({
+          text: `line-${batch * 100 + i}`,
+          variant: "default" as const,
+        }));
+        state = terminalReducer(state, { type: "APPEND_LINES", lines });
+      }
+      expect(state.lines).toHaveLength(500);
+      // The 101st appended line (index 100, "line-100") should be the first survivor.
+      expect(state.lines[0]?.text).toBe("line-100");
+      expect(state.lines[state.lines.length - 1]?.text).toBe("line-599");
+      // ids never reused: nextLineId keeps advancing by the full append count.
+      expect(state.nextLineId).toBe(600);
+    });
+
+    it("does not mutate commandHistory", () => {
+      const state: TerminalState = {
+        ...initialTerminalState,
+        commandHistory: ["ls"],
+      };
+      const next = terminalReducer(state, {
+        type: "APPEND_LINES",
+        lines: [{ text: "x", variant: "default" }],
+      });
+      expect(next.commandHistory).toEqual(["ls"]);
+    });
+  });
+
+  describe("CLEAR", () => {
+    it("empties lines but preserves commandHistory and nextLineId", () => {
+      const state: TerminalState = {
+        lines: [{ id: 0, text: "a", variant: "default" }],
+        nextLineId: 3,
+        commandHistory: ["ls", "cd personal"],
+      };
+      const next = terminalReducer(state, { type: "CLEAR" });
+      expect(next.lines).toEqual([]);
+      expect(next.nextLineId).toBe(3);
+      expect(next.commandHistory).toEqual(["ls", "cd personal"]);
+    });
+  });
+
+  describe("PUSH_HISTORY", () => {
+    it("appends the command to commandHistory with no cap", () => {
+      const state: TerminalState = { ...initialTerminalState, commandHistory: ["ls"] };
+      const next = terminalReducer(state, { type: "PUSH_HISTORY", command: "cd personal" });
+      expect(next.commandHistory).toEqual(["ls", "cd personal"]);
+    });
+  });
+});
+
+describe("commandResultToLines", () => {
+  it("returns entries unchanged for text with entries", () => {
+    const result: CommandResult = {
+      kind: "text",
+      content: "",
+      entries: [
+        { text: "about.md", variant: "default" },
+        { text: "personal", variant: "dir" },
+      ],
+    };
+    expect(commandResultToLines(result)).toEqual(result.entries);
+  });
+
+  it("returns [] for text without entries and empty content", () => {
+    const result: CommandResult = { kind: "text", content: "" };
+    expect(commandResultToLines(result)).toEqual([]);
+  });
+
+  it("splits multi-line content into default-variant lines when no entries present", () => {
+    const result: CommandResult = { kind: "text", content: "line one\nline two\nline three" };
+    expect(commandResultToLines(result)).toEqual([
+      { text: "line one", variant: "default" },
+      { text: "line two", variant: "default" },
+      { text: "line three", variant: "default" },
+    ]);
+  });
+
+  it("returns a single-line array for single-line content without entries", () => {
+    const result: CommandResult = { kind: "text", content: "hello" };
+    expect(commandResultToLines(result)).toEqual([{ text: "hello", variant: "default" }]);
+  });
+
+  it("returns one error-variant entry for error results", () => {
+    const result: CommandResult = { kind: "error", message: "command not found: foo" };
+    expect(commandResultToLines(result)).toEqual([
+      { text: "command not found: foo", variant: "error" },
+    ]);
+  });
+
+  it("returns [] for clear results", () => {
+    const result: CommandResult = { kind: "clear" };
+    expect(commandResultToLines(result)).toEqual([]);
+  });
+
+  it("returns a placeholder line for panel results", () => {
+    const result: CommandResult = { kind: "panel", panelType: "cmatrix" };
+    expect(commandResultToLines(result)).toEqual([
+      {
+        text: "cmatrix: el panel interactivo llega en la Fase 6, todavia no hay nada que ver aqui",
+        variant: "default",
+      },
+    ]);
+  });
+
+  it("returns a placeholder line for pager results", () => {
+    const result: CommandResult = {
+      kind: "pager",
+      content: "raw content",
+      filename: "about.md",
+      rendered: true,
+    };
+    expect(commandResultToLines(result)).toEqual([
+      { text: "about.md: el pager llega en la Fase 4", variant: "default" },
+    ]);
+  });
+});
