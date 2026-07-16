@@ -13,6 +13,14 @@ const MD_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const BARE_URL_RE = /(https?:\/\/[^\s]+)/g;
 
 export function renderOutputLine(text: string): ReactNode[] {
+  // A blank line inside multi-line command output (man/help section breaks,
+  // Markdown paragraph gaps) must still paint one line of height. An empty
+  // <div> has no text node and no strut, so real browsers collapse it to
+  // 0px (invisible under jsdom — see terminalReducer.ts's note). A
+  // zero-width space is invisible but IS a text node, so the line box gets
+  // its normal line-height (WR-04).
+  if (text === "") return ["\u200B"];
+
   const nodes: ReactNode[] = [];
   let key = 0;
 

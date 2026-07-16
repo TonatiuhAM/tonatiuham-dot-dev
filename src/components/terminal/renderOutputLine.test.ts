@@ -15,6 +15,14 @@ function findLinks(nodes: ReactNode[]): ReactElement<AnchorProps>[] {
 }
 
 describe("renderOutputLine", () => {
+  it("renders an empty line as a zero-width-space strut so it keeps line height (WR-04 regression)", () => {
+    // An empty children array would produce an empty <div> that real
+    // browsers collapse to 0 height — blank lines inside man/help output
+    // would visually disappear.
+    const result = renderOutputLine("");
+    expect(result).toEqual(["\u200B"]);
+  });
+
   it("returns a single plain-string segment for text with no URL", () => {
     const result = renderOutputLine("hello world");
     expect(result).toEqual(["hello world"]);
