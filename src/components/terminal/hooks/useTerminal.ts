@@ -9,10 +9,10 @@ import { parse } from "../../../lib/terminal/parser/parser";
 import type { VFS } from "../../../lib/terminal/vfs/vfs";
 import type { TerminalContext } from "../../../lib/terminal/commands/types";
 import {
+  buildBlankSeparatorLines,
   buildPromptEchoLines,
   commandResultToLines,
   initialTerminalState,
-  shouldAppendBlankSeparator,
   terminalReducer,
   type OutputLine,
 } from "./terminalReducer";
@@ -48,8 +48,9 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     const parsed = parse(input);
     if ("kind" in parsed) {
       dispatch({ type: "APPEND_LINES", lines: [{ text: parsed.message, variant: "error" }] });
-      if (shouldAppendBlankSeparator(input, parsed)) {
-        dispatch({ type: "APPEND_LINES", lines: [{ text: "", variant: "default" }] });
+      const separator = buildBlankSeparatorLines(input, parsed);
+      if (separator.length > 0) {
+        dispatch({ type: "APPEND_LINES", lines: separator });
       }
       return;
     }
@@ -69,11 +70,12 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     if (lines.length > 0) {
       dispatch({ type: "APPEND_LINES", lines });
     }
-    // Blank line between this command's block and the next one (see
-    // shouldAppendBlankSeparator's doc comment for the `clear`/blank-Enter
+    // Blank lines between this command's block and the next one (see
+    // buildBlankSeparatorLines's doc comment for the `clear`/blank-Enter
     // exclusions).
-    if (shouldAppendBlankSeparator(input, result)) {
-      dispatch({ type: "APPEND_LINES", lines: [{ text: "", variant: "default" }] });
+    const separator = buildBlankSeparatorLines(input, result);
+    if (separator.length > 0) {
+      dispatch({ type: "APPEND_LINES", lines: separator });
     }
   };
 

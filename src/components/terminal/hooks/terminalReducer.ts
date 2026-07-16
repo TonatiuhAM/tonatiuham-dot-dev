@@ -70,14 +70,26 @@ export function buildPromptEchoLines(
   ];
 }
 
-// A blank separator line goes after every executed command's block so
-// consecutive commands aren't visually fused together. Two cases are
-// excluded: a blank Enter press (nothing was "executed", matches
+// How many blank lines separate one executed command's block from the next.
+// A single blank line read as too little margin in practice — two reads as
+// a clear paragraph break between commands.
+const BLANK_SEPARATOR_LINE_COUNT = 2;
+
+// Blank separator lines go after every executed command's block so
+// consecutive commands aren't visually fused together. Two cases return []
+// (no separator): a blank Enter press (nothing was "executed", matches
 // Especificaciones/parser.md §3.2 — no output line, just a fresh prompt),
-// and `clear` (its CLEAR action already wiped the buffer; appending a blank
-// line after would leave it as the sole orphaned entry).
-export function shouldAppendBlankSeparator(input: string, result: { kind: string }): boolean {
-  return input.trim() !== "" && result.kind !== "clear";
+// and `clear` (its CLEAR action already wiped the buffer; appending blank
+// lines after would leave them as the sole orphaned entries).
+export function buildBlankSeparatorLines(
+  input: string,
+  result: { kind: string },
+): { text: string; variant: LineVariant }[] {
+  if (input.trim() === "" || result.kind === "clear") return [];
+  return Array.from({ length: BLANK_SEPARATOR_LINE_COUNT }, () => ({
+    text: "",
+    variant: "default" as LineVariant,
+  }));
 }
 
 // Translates a kernel CommandResult into the flat line descriptors the
