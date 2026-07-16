@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeTestVFS } from "../../vfs/test-helpers";
-import { fastfetch } from "./fastfetch";
+import { composeSideBySide, fastfetch } from "./fastfetch";
 import type { TerminalContext } from "../types";
 
 function makeTestContext(): TerminalContext {
@@ -45,5 +45,58 @@ describe("fastfetch", () => {
     expect(content.includes("Commands: Escribe 'help' para listar comandos disponibles")).toBe(
       true,
     );
+  });
+
+  it("places every info line on the same row as an art-column segment, not below the art block", () => {
+    const ctx = makeTestContext();
+    const result = fastfetch.execute([], "", ctx);
+    const content = (result as { kind: "text"; content: string }).content;
+    const lines = content.split("\n");
+    const osLine = lines.find((l) => l.includes("OS: Tonatiuh Aguilar"));
+    expect(osLine).toBeDefined();
+    // Same row still carries a block-art glyph to its left — side-by-side,
+    // not stacked with a blank separator line in between.
+    expect(osLine).toMatch(/[█▄▀]/);
+  });
+
+  it("starts every info line at the same column, regardless of that art row's own width", () => {
+    const ctx = makeTestContext();
+    const result = fastfetch.execute([], "", ctx);
+    const content = (result as { kind: "text"; content: string }).content;
+    const lines = content.split("\n");
+    const infoStartColumns = [
+      "OS: Tonatiuh Aguilar",
+      "Host: tonatiuham.dev",
+      "Building: Certificación RHCSA",
+    ].map((needle) => {
+      const line = lines.find((l) => l.includes(needle));
+      return line?.indexOf(needle);
+    });
+    expect(new Set(infoStartColumns).size).toBe(1);
+  });
+});
+
+describe("composeSideBySide", () => {
+  it("pads shorter art rows to the widest row before appending the info column", () => {
+    const rows = composeSideBySide(["ab", "abcd"], ["x", "y"]);
+    expect(rows[0]?.startsWith("ab  ")).toBe(true); // "ab" padded to width 4, then the gap
+    expect(rows[1]?.startsWith("abcd")).toBe(true);
+  });
+
+  it("fills missing info rows with an empty string when art is longer than info", () => {
+    const rows = composeSideBySide(["a", "b", "c"], ["only"]);
+    expect(rows).toHaveLength(3);
+    expect(rows[1]?.endsWith(" ")).toBe(true); // no info text — row ends at the gap
+    expect(rows[2]?.trimEnd()).toBe("c");
+  });
+
+  it("fills missing art rows with blank padding when info is longer than art", () => {
+    const rows = composeSideBySide(["a"], ["x", "y", "z"]);
+    expect(rows).toHaveLength(3);
+    expect(rows[1]?.trimStart()).toBe("y");
+  });
+
+  it("returns [] for two empty inputs", () => {
+    expect(composeSideBySide([], [])).toEqual([]);
   });
 });
