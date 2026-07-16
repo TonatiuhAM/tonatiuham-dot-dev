@@ -14,6 +14,7 @@ import TerminalPrompt from "./TerminalPrompt";
 
 export default function Terminal() {
   const [vfs, setVfs] = useState<VFS | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Resolves buildTree()'s Promise<DirNode> into a live VFS instance.
   // import.meta.glob({ eager: true }) means this resolves within a
@@ -47,10 +48,21 @@ export default function Terminal() {
   useKeyboardShortcuts({ onClear: terminal.clearOutput }, true);
 
   return (
-    <div className="terminal">
-      <TerminalPrompt cwd={terminal.cwd} />
+    // Scrollback sits above; the live two-line prompt (path + input) always
+    // renders last, at the bottom — matches the mental model of "history
+    // above, cursor below" that a real terminal emulator has. Clicking
+    // anywhere in this area (blank space or scrollback) returns focus to the
+    // live input, same as clicking inside a real terminal window.
+    <div className="terminal" onClick={() => inputRef.current?.focus()}>
       <TerminalOutput lines={terminal.lines} />
-      <TerminalInput onSubmit={terminal.submit} historyPrev={history.prev} historyNext={history.next} />
+      <TerminalPrompt cwd={terminal.cwd}>
+        <TerminalInput
+          onSubmit={terminal.submit}
+          historyPrev={history.prev}
+          historyNext={history.next}
+          inputRef={inputRef}
+        />
+      </TerminalPrompt>
     </div>
   );
 }

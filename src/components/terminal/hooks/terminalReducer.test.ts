@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CommandResult } from "../../../lib/terminal/commands/types";
 import {
+  buildPromptEchoLines,
   commandResultToLines,
   initialTerminalState,
+  shouldAppendBlankSeparator,
   terminalReducer,
   type TerminalState,
 } from "./terminalReducer";
@@ -72,6 +74,47 @@ describe("terminalReducer", () => {
       const next = terminalReducer(state, { type: "PUSH_HISTORY", command: "cd personal" });
       expect(next.commandHistory).toEqual(["ls", "cd personal"]);
     });
+  });
+});
+
+describe("buildPromptEchoLines", () => {
+  it("returns a path line (prompt variant) followed by a `❯ cmd` line (default variant)", () => {
+    expect(buildPromptEchoLines("/home/tonatiuham", "ls")).toEqual([
+      { text: "tonatiuham@portfolio:/home/tonatiuham", variant: "prompt" },
+      { text: "❯ ls", variant: "default" },
+    ]);
+  });
+
+  it("reflects the cwd passed in, not any later cwd", () => {
+    const lines = buildPromptEchoLines("/home/tonatiuham/personal", "cd ..");
+    expect(lines[0]?.text).toBe("tonatiuham@portfolio:/home/tonatiuham/personal");
+  });
+
+  it("echoes blank input as a bare `❯ ` line", () => {
+    const lines = buildPromptEchoLines("/home/tonatiuham", "");
+    expect(lines[1]?.text).toBe("❯ ");
+  });
+});
+
+describe("shouldAppendBlankSeparator", () => {
+  it("returns true for a normal executed command", () => {
+    expect(shouldAppendBlankSeparator("ls", { kind: "text" })).toBe(true);
+  });
+
+  it("returns true for an errored command", () => {
+    expect(shouldAppendBlankSeparator("nope", { kind: "error" })).toBe(true);
+  });
+
+  it("returns false for blank Enter (nothing executed)", () => {
+    expect(shouldAppendBlankSeparator("", { kind: "text" })).toBe(false);
+  });
+
+  it("returns false for whitespace-only input", () => {
+    expect(shouldAppendBlankSeparator("   ", { kind: "text" })).toBe(false);
+  });
+
+  it("returns false for `clear` (its own CLEAR action already wiped the buffer)", () => {
+    expect(shouldAppendBlankSeparator("clear", { kind: "clear" })).toBe(false);
   });
 });
 

@@ -3,7 +3,9 @@ import type { VFS } from "../vfs/vfs";
 
 // Per-entry render hint used by `ls` to color directory/executable names
 // without forcing every other command to adopt structured output.
-export type LineVariant = "default" | "error" | "success" | "dir" | "executable";
+// "prompt" is used only by the scrollback echo's path line (see
+// terminalReducer.ts's buildPromptEchoLines) — never returned by a command.
+export type LineVariant = "default" | "error" | "success" | "dir" | "executable" | "prompt";
 
 // Discriminated union covering every shape a command can hand back to the
 // executor/renderer. `pager`/`panel` aren't consumed until later phases, but

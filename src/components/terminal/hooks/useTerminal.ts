@@ -9,8 +9,10 @@ import { parse } from "../../../lib/terminal/parser/parser";
 import type { VFS } from "../../../lib/terminal/vfs/vfs";
 import type { TerminalContext } from "../../../lib/terminal/commands/types";
 import {
+  buildPromptEchoLines,
   commandResultToLines,
   initialTerminalState,
+  shouldAppendBlankSeparator,
   terminalReducer,
   type OutputLine,
 } from "./terminalReducer";
@@ -31,9 +33,12 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     // (see Plan 03-10's Pitfall-1 resolution) — no-op rather than crash.
     if (vfs === null) return;
 
-    // Echo the raw input into scrollback first, matching a real shell's
-    // prompt-line-stays-visible behavior.
-    dispatch({ type: "APPEND_LINES", lines: [{ text: `❯ ${input}`, variant: "default" }] });
+    // Echo the full two-line prompt (path + `❯ cmd`) into scrollback first,
+    // matching a real shell's prompt-line-stays-visible behavior. `cwd` is
+    // read BEFORE parse/execute so a `cd` inside this command can't
+    // retroactively change the path this echo displays.
+    const cwdAtSubmission = vfs.cwd;
+    dispatch({ type: "APPEND_LINES", lines: buildPromptEchoLines(cwdAtSubmission, input) });
 
     // Real shells don't record blank Enter presses in history.
     if (input.trim() !== "") {
@@ -43,6 +48,9 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     const parsed = parse(input);
     if ("kind" in parsed) {
       dispatch({ type: "APPEND_LINES", lines: [{ text: parsed.message, variant: "error" }] });
+      if (shouldAppendBlankSeparator(input, parsed)) {
+        dispatch({ type: "APPEND_LINES", lines: [{ text: "", variant: "default" }] });
+      }
       return;
     }
 
@@ -60,6 +68,12 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     const lines = commandResultToLines(result);
     if (lines.length > 0) {
       dispatch({ type: "APPEND_LINES", lines });
+    }
+    // Blank line between this command's block and the next one (see
+    // shouldAppendBlankSeparator's doc comment for the `clear`/blank-Enter
+    // exclusions).
+    if (shouldAppendBlankSeparator(input, result)) {
+      dispatch({ type: "APPEND_LINES", lines: [{ text: "", variant: "default" }] });
     }
   };
 

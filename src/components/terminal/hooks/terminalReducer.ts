@@ -56,6 +56,30 @@ export function terminalReducer(state: TerminalState, action: TerminalAction): T
   }
 }
 
+// Builds the two-line prompt echo (path line + `❯ cmd`) recorded into
+// scrollback at submission time. `cwd` must be captured BEFORE the command
+// runs — a `cd` inside the command itself must not retroactively rewrite the
+// path shown for the command that changed it, matching real shell behavior.
+export function buildPromptEchoLines(
+  cwd: string,
+  input: string,
+): { text: string; variant: LineVariant }[] {
+  return [
+    { text: `tonatiuham@portfolio:${cwd}`, variant: "prompt" },
+    { text: `❯ ${input}`, variant: "default" },
+  ];
+}
+
+// A blank separator line goes after every executed command's block so
+// consecutive commands aren't visually fused together. Two cases are
+// excluded: a blank Enter press (nothing was "executed", matches
+// Especificaciones/parser.md §3.2 — no output line, just a fresh prompt),
+// and `clear` (its CLEAR action already wiped the buffer; appending a blank
+// line after would leave it as the sole orphaned entry).
+export function shouldAppendBlankSeparator(input: string, result: { kind: string }): boolean {
+  return input.trim() !== "" && result.kind !== "clear";
+}
+
 // Translates a kernel CommandResult into the flat line descriptors the
 // reducer's APPEND_LINES action expects.
 export function commandResultToLines(
