@@ -24,10 +24,12 @@ export function execute(pipeline: Pipeline, ctx: TerminalContext): CommandResult
       return { kind: "error", message: `zsh: command not found: ${parsed.name}` };
     }
 
-    // cmatrix/tetris must never actually run inside a pipeline — checked BEFORE
-    // execute(), regardless of position (first/middle/last), not just non-final
-    // position (that would incorrectly allow `ls | cmatrix`).
-    if (pipeline.commands.length > 1 && (cmd.name === "cmatrix" || cmd.name === "tetris")) {
+    // cmatrix/tetris must never actually run inside a pipeline, nor with a redirect
+    // attached — checked BEFORE execute(), regardless of position (first/middle/last)
+    // or whether the pipeline has only one stage (`cmatrix > out.txt` is redirect-only
+    // but still forbidden per Especificaciones/parser.md §7.3).
+    const isPanelCommand = cmd.name === "cmatrix" || cmd.name === "tetris";
+    if (isPanelCommand && (pipeline.commands.length > 1 || parsed.redirect)) {
       return { kind: "error", message: `${cmd.name}: no admite pipes ni redirección` };
     }
 
@@ -42,7 +44,7 @@ export function execute(pipeline: Pipeline, ctx: TerminalContext): CommandResult
       if (!writeResult.ok) {
         return {
           kind: "error",
-          message: `${parsed.redirect.target}: No such file or directory`,
+          message: writeResult.error ?? `${parsed.redirect.target}: No such file or directory`,
         };
       }
       return { kind: "text", content: "" };

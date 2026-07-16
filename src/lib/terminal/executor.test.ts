@@ -76,6 +76,15 @@ describe("execute — cmatrix/tetris rejected in any pipeline position (CMD-05, 
       message: "tetris: no admite pipes ni redirección",
     });
   });
+
+  it("rejects a single-command cmatrix invocation with a redirect — regression guard against a pipeline.length>1-only implementation (no admite pipes ni redirección)", () => {
+    const pipeline = parsePipeline("cmatrix > out.txt");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "error",
+      message: "cmatrix: no admite pipes ni redirección",
+    });
+  });
 });
 
 describe("execute — unknown command early exit", () => {

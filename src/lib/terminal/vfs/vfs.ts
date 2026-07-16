@@ -20,14 +20,23 @@ export function resolvePath(cwd: string[], input: string): string[] {
 
 // Walks `root` following `path` one segment at a time. Returns null (never throws)
 // as soon as a segment doesn't exist or the current node isn't a directory.
+// Uses Object.hasOwn (not `in`) so inherited Object.prototype keys (`toString`,
+// `constructor`, ...) never spuriously resolve as VFS nodes.
 export function getNode(root: DirNode, path: string[]): VFSNode | null {
   let node: VFSNode = root;
   for (const segment of path) {
-    if (node.type !== "dir" || !(segment in node.children)) return null;
+    if (node.type !== "dir" || !Object.hasOwn(node.children, segment)) return null;
     node = node.children[segment]!;
   }
   return node;
 }
+
+// Path segments that would corrupt a plain-object `children` record if used as a
+// bracket-assignment key (__proto__ rewires the object's own prototype link instead
+// of creating an enumerable own property; constructor/prototype are similarly special
+// on the Object/Function prototype chain). Rejected outright rather than silently
+// stored, since no real VFS content ever legitimately needs these names.
+const UNSAFE_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
 
 // The single shared gate every VFS operation calls after getNode(): rejects a
 // missing node, rejects the restricted root, otherwise passes the node through.
@@ -151,13 +160,35 @@ export class VFS {
     if (segments.length === 0) {
       return { ok: false, error: `${path}: No such file or directory` };
     }
+    if (segments.some((segment) => UNSAFE_SEGMENTS.has(segment))) {
+      return { ok: false, error: `${path}: invalid path segment` };
+    }
     const parentSegments = segments.slice(0, -1);
     const fileName = segments[segments.length - 1]!;
 
-    const parent =
-      getNode(this.overlay, parentSegments) ?? getNode(this.root, parentSegments);
-    if (parent === null || parent.type !== "dir") {
+    // Restricted-root check first, readonly-node-first (mirrors resolveLayered's
+    // ordering) — the overlay's synthetic root never carries `restricted`, so
+    // checking it before the readonly tree would silently bypass the root gate
+    // for any single-segment absolute path (e.g. `echo x > /pwned.txt`).
+    const parentNode =
+      getNode(this.root, parentSegments) ?? getNode(this.overlay, parentSegments);
+    if (parentNode === null) {
       return { ok: false, error: `${path}: No such file or directory` };
+    }
+    const parentAccess = assertAccessible(parentNode);
+    if (!parentAccess.ok) {
+      return { ok: false, error: parentAccess.error };
+    }
+    if (parentAccess.node.type !== "dir") {
+      return { ok: false, error: `${path}: No such file or directory` };
+    }
+
+    // Reject when the target itself already exists as something other than a file —
+    // redirecting into an existing dir/binary/executable must error, never silently
+    // clobber it (Especificaciones/parser.md §7.2).
+    const existingTarget = getNode(this.overlay, segments) ?? getNode(this.root, segments);
+    if (existingTarget && existingTarget.type !== "file") {
+      return { ok: false, error: `${path}: Is a directory` };
     }
 
     let resolvedContent = content;

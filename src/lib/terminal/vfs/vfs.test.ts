@@ -189,6 +189,43 @@ describe("VFS overlay isolation", () => {
     expect(result?.ok).toBe(false);
     expect(result?.error).toContain("does-not-exist/note.txt");
   });
+
+  it("rejects writing to a path that already resolves to an existing directory, without clobbering it (regression: CR-01)", () => {
+    const vfs = makeTestVFS();
+    const result = vfs.write("personal", "clobbered", "overwrite");
+    expect(result.ok).toBe(false);
+
+    // The real directory must still be intact and navigable afterward.
+    expect(vfs.cd("personal")).toEqual({ ok: true });
+    const ls = vfs.ls();
+    expect(ls.ok).toBe(true);
+    if (ls.ok) {
+      expect(ls.nodes.map((n) => n.name)).toContain("about.md");
+    }
+  });
+
+  it("rejects writing to a top-level absolute path, preserving the restricted-root rule (regression: CR-02)", () => {
+    const vfs = makeTestVFS();
+    const result = vfs.write("/pwned.txt", "oops", "overwrite");
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe(
+      "Se que te mata la curiosidad, pero verdaderamente no hay NADA que ver ;)",
+    );
+    expect(vfs.cat("/pwned.txt").ok).toBe(false);
+  });
+
+  it("rejects __proto__/constructor/prototype path segments instead of corrupting the overlay's children object (regression: CR-03)", () => {
+    const vfs = makeTestVFS();
+    const result = vfs.write("personal/__proto__", "oops", "overwrite");
+    expect(result.ok).toBe(false);
+
+    // The directory listing must not be corrupted by the rejected write.
+    const ls = vfs.ls("personal");
+    expect(ls.ok).toBe(true);
+    if (ls.ok) {
+      expect(ls.nodes.map((n) => n.name)).toEqual(["about.md"]);
+    }
+  });
 });
 
 describe("VFS restricted root access", () => {
