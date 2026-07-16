@@ -24,6 +24,36 @@
   font-display: block;
 }
 
+/* Root terminal shell: white-space: pre is the fix for the ASCII banner
+   rendering as an unrecognizable block mush — without it, the browser's
+   default whitespace-collapsing rule squashes every run of consecutive
+   spaces in the banner's block-art rows down to a single space, and since
+   each row has a different number of internal spaces, every row collapses
+   by a different amount and the columns stop lining up vertically. `pre`
+   preserves every space exactly as authored. line-height is pinned tight so
+   adjacent block-art rows tile with no visible seam between them (inherited
+   by every descendant line, including the live/echoed prompt rows). Because
+   `pre` refuses to wrap, wide banner rows can exceed the viewport on narrow
+   screens — overflow-x on .terminal-output (below) keeps that contained
+   instead of blowing out the page's own horizontal scroll. */
+.terminal {
+  white-space: pre;
+  line-height: 1.2;
+}
+
+.terminal-output {
+  overflow-x: auto;
+}
+
+/* The scrollback echo's path line (LineVariant "prompt") and the live
+   prompt's path line share the same dim treatment, so a submitted command's
+   history entry and the always-visible input row read as the same kind of
+   line. */
+.line-prompt,
+.terminal-prompt-line1 {
+  color: var(--color-dim);
+}
+
 /* Semantic line-color utility classes consumed by the OutputLine component
    (built in a later plan) — one class per LineVariant/terminal-link role. */
 .line-default {
