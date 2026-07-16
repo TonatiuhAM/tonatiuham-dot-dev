@@ -54,13 +54,26 @@ describe("music", () => {
     });
   });
 
+  it("still resolves the fixed file after cd into a subdirectory (CR-01 regression)", () => {
+    // The command's path is absolute, so it must not break when cwd moves
+    // away from /home/tonatiuham.
+    const ctx = makeTestContext(makeTestVFSWithMusic());
+    const cdResult = ctx.vfs.cd("personal");
+    expect(cdResult.ok).toBe(true);
+    const result = music.execute([], "", ctx);
+    expect(result).toEqual({
+      kind: "text",
+      content: "# music\n\nLo-fi, synthwave, cumbia.",
+    });
+  });
+
   it("returns a Spanish translateVfsError-based error when the file is missing", () => {
     // makeTestVFS()'s shared fixture has no personal/music.md — defensive path.
     const ctx = makeTestContext();
     const result = music.execute([], "", ctx);
     expect(result.kind).toBe("error");
     expect((result as { kind: "error"; message: string }).message).toBe(
-      "music: personal/music.md: no existe el archivo o directorio",
+      "music: /home/tonatiuham/personal/music.md: no existe el archivo o directorio",
     );
   });
 });

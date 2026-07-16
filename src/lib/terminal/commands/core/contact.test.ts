@@ -54,13 +54,26 @@ describe("contact", () => {
     });
   });
 
+  it("still resolves the fixed file after cd into a subdirectory (CR-01 regression)", () => {
+    // The command's path is absolute, so it must not break when cwd moves
+    // away from /home/tonatiuham.
+    const ctx = makeTestContext(makeTestVFSWithContact());
+    const cdResult = ctx.vfs.cd("profession");
+    expect(cdResult.ok).toBe(true);
+    const result = contact.execute([], "", ctx);
+    expect(result).toEqual({
+      kind: "text",
+      content: "# contact\n\nemail: test@example.com",
+    });
+  });
+
   it("returns a Spanish translateVfsError-based error when the file is missing", () => {
     // makeTestVFS()'s shared fixture has no profession/contact.md — defensive path.
     const ctx = makeTestContext();
     const result = contact.execute([], "", ctx);
     expect(result.kind).toBe("error");
     expect((result as { kind: "error"; message: string }).message).toBe(
-      "contact: profession/contact.md: no existe el archivo o directorio",
+      "contact: /home/tonatiuham/profession/contact.md: no existe el archivo o directorio",
     );
   });
 });

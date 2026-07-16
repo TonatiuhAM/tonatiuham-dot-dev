@@ -4,7 +4,10 @@
 import type { Command } from "../types";
 import { translateVfsError } from "./translateVfsError";
 
-const CONTACT_PATH = "profession/contact.md";
+// Absolute path: named commands are syntactic sugar over a FIXED VFS file
+// (Especificaciones/parser.md §8.1) — a cwd-relative path would break the
+// command as soon as the user runs `cd`.
+const CONTACT_PATH = "/home/tonatiuham/profession/contact.md";
 
 export const contact: Command = {
   name: "contact",
