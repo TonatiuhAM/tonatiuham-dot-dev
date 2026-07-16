@@ -70,27 +70,13 @@ export function buildPromptEchoLines(
   ];
 }
 
-// How many blank lines separate one executed command's block from the next.
-// A single blank line read as too little margin in practice — two reads as
-// a clear paragraph break between commands.
-const BLANK_SEPARATOR_LINE_COUNT = 2;
-
-// Blank separator lines go after every executed command's block so
-// consecutive commands aren't visually fused together. Two cases return []
-// (no separator): a blank Enter press (nothing was "executed", matches
-// Especificaciones/parser.md §3.2 — no output line, just a fresh prompt),
-// and `clear` (its CLEAR action already wiped the buffer; appending blank
-// lines after would leave them as the sole orphaned entries).
-export function buildBlankSeparatorLines(
-  input: string,
-  result: { kind: string },
-): { text: string; variant: LineVariant }[] {
-  if (input.trim() === "" || result.kind === "clear") return [];
-  return Array.from({ length: BLANK_SEPARATOR_LINE_COUNT }, () => ({
-    text: "",
-    variant: "default" as LineVariant,
-  }));
-}
+// Note: block-to-block spacing is NOT done with fake blank OutputLines —
+// a completely empty text node renders as a genuinely empty <div> in real
+// browsers (no text, no strut), which collapses to 0 height regardless of
+// line-height (jsdom's lack of layout meant this bug wasn't visible under
+// Vitest). Instead, spacing is a CSS margin-top on .line-prompt (the path
+// line every buildPromptEchoLines call emits first) in theme.css — a real
+// box with real content always has real height.
 
 // Translates a kernel CommandResult into the flat line descriptors the
 // reducer's APPEND_LINES action expects.

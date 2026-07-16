@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CommandResult } from "../../../lib/terminal/commands/types";
 import {
-  buildBlankSeparatorLines,
   buildPromptEchoLines,
   commandResultToLines,
   initialTerminalState,
@@ -93,31 +92,6 @@ describe("buildPromptEchoLines", () => {
   it("echoes blank input as a bare `❯ ` line", () => {
     const lines = buildPromptEchoLines("/home/tonatiuham", "");
     expect(lines[1]?.text).toBe("❯ ");
-  });
-});
-
-describe("buildBlankSeparatorLines", () => {
-  it("returns two blank, default-variant lines for a normal executed command", () => {
-    expect(buildBlankSeparatorLines("ls", { kind: "text" })).toEqual([
-      { text: "", variant: "default" },
-      { text: "", variant: "default" },
-    ]);
-  });
-
-  it("returns two blank lines for an errored command", () => {
-    expect(buildBlankSeparatorLines("nope", { kind: "error" })).toHaveLength(2);
-  });
-
-  it("returns [] for blank Enter (nothing executed)", () => {
-    expect(buildBlankSeparatorLines("", { kind: "text" })).toEqual([]);
-  });
-
-  it("returns [] for whitespace-only input", () => {
-    expect(buildBlankSeparatorLines("   ", { kind: "text" })).toEqual([]);
-  });
-
-  it("returns [] for `clear` (its own CLEAR action already wiped the buffer)", () => {
-    expect(buildBlankSeparatorLines("clear", { kind: "clear" })).toEqual([]);
   });
 });
 

@@ -73,6 +73,17 @@
   color: var(--color-dim);
 }
 
+/* Block-to-block spacing between command executions. buildPromptEchoLines
+   emits this "prompt" variant as the FIRST line of every new command's
+   echo, so a margin-top here creates one prominent gap before each new
+   block — deliberately NOT done with fake blank OutputLines: a genuinely
+   empty <div> (no text node at all) collapses to 0 height in real browsers
+   regardless of line-height, since it has no strut. A real box with real
+   content (this dim path line) always has real, reliable height. */
+.line-prompt {
+  margin-top: 1.5em;
+}
+
 .terminal-prompt-line2 {
   display: flex;
   align-items: center;
