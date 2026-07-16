@@ -21,8 +21,16 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
         handlers.onClear?.();
       }
       if (e.ctrlKey && e.key === "c") {
-        e.preventDefault();
-        handlers.onCancel?.();
+        // Only hijack Ctrl+C when a cancel handler is actually wired AND the
+        // user has no active text selection — otherwise let the browser's
+        // native copy through, mirroring real terminal emulators. Blocking
+        // copy while onCancel?.() no-ops would break copying output for
+        // nothing (WR-02).
+        const sel = window.getSelection();
+        if (handlers.onCancel && (sel === null || sel.isCollapsed)) {
+          e.preventDefault();
+          handlers.onCancel();
+        }
       }
     }
 
