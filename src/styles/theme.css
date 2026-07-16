@@ -50,6 +50,33 @@
   color: var(--color-cyan);
 }
 
+/* UI-05: solid blinking block cursor via pure CSS, paired with a native
+   input whose caret is hidden — the block always sits after the input's
+   trailing edge rather than tracking an arbitrary mid-string caret
+   position (accepted simplification, see RESEARCH.md). */
+.terminal-input {
+  font-family: var(--font-mono);
+  background: transparent;
+  color: var(--color-fg);
+  border: none;
+  outline: none;
+  caret-color: transparent;
+}
+
+.cursor-block {
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  background: var(--color-fg);
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 body {
   /* D-04: solid Tokyo Night fallback plus a subtle static gradient — no
      wallpaper source exists yet, so this is the full v1 background. */
