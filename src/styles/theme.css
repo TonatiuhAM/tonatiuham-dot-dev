@@ -32,17 +32,36 @@
    by a different amount and the columns stop lining up vertically. `pre`
    preserves every space exactly as authored. line-height is pinned tight so
    adjacent block-art rows tile with no visible seam between them (inherited
-   by every descendant line, including the live/echoed prompt rows). Because
-   `pre` refuses to wrap, wide banner rows can exceed the viewport on narrow
-   screens — overflow-x on .terminal-output (below) keeps that contained
-   instead of blowing out the page's own horizontal scroll. */
+   by every descendant line, including the live/echoed prompt rows).
+   height: 100dvh + flex-column pins the live prompt (.terminal-prompt, a
+   fixed-size flex item) to the bottom of the viewport at all times — only
+   .terminal-output (the flexible middle item) scrolls, so the input is
+   never pushed below the fold regardless of how much scrollback exists.
+   100dvh (not 100vh) avoids a layout jump when a mobile virtual keyboard
+   changes the visual viewport height. */
 .terminal {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 0.5rem 1rem;
+  box-sizing: border-box;
+  overflow: hidden;
   white-space: pre;
   line-height: 1.2;
 }
 
 .terminal-output {
-  overflow-x: auto;
+  /* min-height: 0 overrides flex's default min-height:auto, which would
+     otherwise let this item grow to fit all its content instead of
+     scrolling within the space .terminal-prompt leaves it (classic flexbox
+     overflow trap). */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.terminal-prompt {
+  flex: 0 0 auto;
 }
 
 /* The scrollback echo's path line (LineVariant "prompt") and the live
@@ -52,6 +71,11 @@
 .line-prompt,
 .terminal-prompt-line1 {
   color: var(--color-dim);
+}
+
+.terminal-prompt-line2 {
+  display: flex;
+  align-items: center;
 }
 
 /* Semantic line-color utility classes consumed by the OutputLine component
@@ -80,16 +104,40 @@
   color: var(--color-cyan);
 }
 
-/* UI-05: solid blinking block cursor via pure CSS, paired with a native
-   input whose caret is hidden — the block always sits after the input's
-   trailing edge rather than tracking an arbitrary mid-string caret
-   position (accepted simplification, see RESEARCH.md). */
+/* UI-05: solid blinking block cursor via pure CSS. The real <input> is made
+   fully invisible and stretched to cover the whole line (below) so it can
+   still receive focus/typing/clicks; what's actually painted is
+   .terminal-input-mirror (a plain span showing the same value) followed by
+   .cursor-block — so the block always tracks the end of the *rendered*
+   text, not a fixed offset determined by the native input's own box width
+   (the previous bug). Cursor always sits after the trailing edge rather
+   than tracking an arbitrary mid-string caret position (accepted
+   simplification, see RESEARCH.md). */
+.terminal-input-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 1ch;
+}
+
+.terminal-input-mirror {
+  white-space: pre;
+}
+
 .terminal-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
   font-family: var(--font-mono);
   background: transparent;
-  color: var(--color-fg);
+  color: transparent;
   border: none;
   outline: none;
+  opacity: 0;
   caret-color: transparent;
 }
 
@@ -108,6 +156,11 @@
 }
 
 body {
+  /* Removes the browser's default 8px body margin — .terminal is sized to
+     exactly 100dvh, so any leftover body margin would push the page a few
+     pixels taller than the viewport, reintroducing the page-level scroll
+     that the fixed-viewport layout above is specifically meant to avoid. */
+  margin: 0;
   /* D-04: solid Tokyo Night fallback plus a subtle static gradient — no
      wallpaper source exists yet, so this is the full v1 background. */
   background: var(--color-bg);
