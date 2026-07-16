@@ -1,9 +1,36 @@
-import type { Command } from "../types";
+import type { Command, LineVariant } from "../types";
+import type { VFSNode } from "../../vfs/nodes";
+import { translateVfsError } from "./translateVfsError";
+
+// Shared by ls and tree: hidden-filter, alpha-sort, then map to a render entry.
+export function buildEntries(
+  nodes: VFSNode[],
+  showHidden: boolean,
+): { text: string; variant: LineVariant }[] {
+  return nodes
+    .filter((node) => showHidden || !(node.type === "file" && node.hidden === true))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((node) => ({
+      text: node.name,
+      variant:
+        node.type === "dir" ? "dir" : node.type === "executable" ? "executable" : "default",
+    }));
+}
 
 export const ls: Command = {
   name: "ls",
   description: "List directory contents",
-  execute(_args, _stdin, _ctx) {
-    return { kind: "error", message: "not implemented" };
+  execute(args, _stdin, ctx) {
+    const showHidden = args.includes("-a");
+    const pathArg = args.find((a) => a !== "-a");
+    const result = ctx.vfs.ls(pathArg);
+    if (!result.ok) {
+      const t = translateVfsError(result.error);
+      const target = pathArg ?? ctx.vfs.cwd;
+      const message = t.standalone ? t.message : `ls: ${target}: ${t.message}`;
+      return { kind: "error", message };
+    }
+    const entries = buildEntries(result.nodes, showHidden);
+    return { kind: "text", content: entries.map((e) => e.text).join("\n"), entries };
   },
 };

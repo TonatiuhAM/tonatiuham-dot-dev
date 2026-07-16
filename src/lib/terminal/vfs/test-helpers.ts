@@ -29,6 +29,31 @@ export function makeTestTree(): DirNode {
                   },
                 },
               },
+              // Sibling of personal, one nested file deep — used by ls (dir/executable
+              // variant + sort) and tree (multi-level box-drawing) command tests.
+              development: {
+                name: "development",
+                type: "dir",
+                children: {
+                  "dotfiles.md": {
+                    name: "dotfiles.md",
+                    type: "file",
+                    content: "dotfiles project notes",
+                  },
+                },
+              },
+              // Executable sibling — decorative VFS node, real behavior lives in the
+              // command registry (Especificaciones/estructura.md rule 2).
+              cmatrix: { name: "cmatrix", type: "executable", commandName: "cmatrix" },
+              // Hidden sibling — placed at the tonatiuham level (not under personal)
+              // so the pre-existing VFS.ls test (`cd("personal"); ls()`) keeps
+              // listing exactly ["about.md", "note.txt"] unmodified.
+              ".secret.txt": {
+                name: ".secret.txt",
+                type: "file",
+                content: "shh",
+                hidden: true,
+              },
             },
           },
         },
