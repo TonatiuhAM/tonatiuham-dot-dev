@@ -28,6 +28,20 @@ describe("wc", () => {
     expect(result).toEqual({ kind: "text", content: "2 3 19" });
   });
 
+  it("counts newline-terminated input like POSIX wc — trailing newline is not an extra line (WR-07 regression)", () => {
+    const ctx = makeTestContext();
+    // "a\nb\n" is 2 lines to real wc (2 newline chars), not 3 segments.
+    const result = wc.execute([], "a\nb\n", ctx);
+    expect(result).toEqual({ kind: "text", content: "2 2 4" });
+  });
+
+  it("counts a non-terminated final line as a line (friendlier than strict POSIX)", () => {
+    const ctx = makeTestContext();
+    // 1 newline char + 1 trailing partial line = 2 lines.
+    const result = wc.execute([], "a\nb", ctx);
+    expect(result).toEqual({ kind: "text", content: "2 2 3" });
+  });
+
   it("pipe-consumer mode: stdin wins over a simultaneously-provided filename arg", () => {
     const ctx = makeTestContext();
     const result = wc.execute(["personal/about.md"], "hello world\ngoodbye", ctx);

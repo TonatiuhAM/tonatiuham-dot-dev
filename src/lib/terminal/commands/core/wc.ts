@@ -5,7 +5,13 @@ import { translateVfsError } from "./translateVfsError";
 
 // Module-private: pure line/word/char counter, shared by both source modes.
 function countText(source: string): { lines: number; words: number; chars: number } {
-  const lines = source === "" ? 0 : source.split("\n").length;
+  // POSIX wc counts newline CHARACTERS, not newline-separated segments —
+  // split("\n").length reports one extra line for every newline-terminated
+  // file, and every file under src/content/vfs/ is newline-terminated
+  // (WR-07). The +1 for a non-terminated final line keeps the friendlier
+  // convention of counting a trailing partial line.
+  const lines =
+    (source.match(/\n/g) ?? []).length + (source === "" || source.endsWith("\n") ? 0 : 1);
   const words = source.trim() === "" ? 0 : source.trim().split(/\s+/).length;
   const chars = source.length;
   return { lines, words, chars };
