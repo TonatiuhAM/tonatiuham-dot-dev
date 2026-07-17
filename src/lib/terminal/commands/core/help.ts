@@ -1,35 +1,61 @@
-// help — lists every registered command, grouped by section, sourced live
-// from the registry so this list never drifts from what's actually
-// registered (N1-01).
+// help — lists every registered command in curated sections, with the
+// name/description text always sourced live from the registry so the list
+// never drifts from what's actually registered (N1-01). The section map
+// decides grouping and order only.
 import type { Command } from "../types";
-import { getAllCommands } from "../registry";
+import { getAllCommands, getCommand } from "../registry";
 
-// Decorative panel commands get their own section — everything else
-// registered is "Nivel 1". This set decides grouping only; the actual
-// name/description text always comes from getAllCommands().
-const PANEL_COMMANDS = new Set(["cmatrix", "tetris"]);
-
-function byName(a: Command, b: Command): number {
-  return a.name.localeCompare(b.name);
-}
+// Section headers and per-section command order are user-locked copy — do
+// not resort alphabetically. Any registered command missing from this map
+// falls back to the end of the first section so it is never silently hidden.
+const SECTIONS: ReadonlyArray<{ header: string; names: string[] }> = [
+  {
+    header: "system-info",
+    names: [
+      "help",
+      "cd",
+      "ls",
+      "cat",
+      "echo",
+      "history",
+      "grep",
+      "clear",
+      "pwd",
+      "tree",
+      "wc",
+      "whoami",
+      "man",
+    ],
+  },
+  {
+    header: "Information",
+    names: ["contact", "download-cv", "fastfetch", "music"],
+  },
+  {
+    header: "Easter Eggs",
+    names: ["cmatrix", "tetris"],
+  },
+];
 
 export const help: Command = {
   name: "help",
   description: "List available commands",
   execute(_args, _stdin, _ctx) {
-    const commands = getAllCommands();
-    const level1 = commands.filter((cmd) => !PANEL_COMMANDS.has(cmd.name)).sort(byName);
-    const panels = commands.filter((cmd) => PANEL_COMMANDS.has(cmd.name)).sort(byName);
+    const listed = new Set(SECTIONS.flatMap((section) => section.names));
+    const unlisted = getAllCommands()
+      .filter((cmd) => !listed.has(cmd.name))
+      .map((cmd) => cmd.name)
+      .sort();
 
-    const level1Lines = level1.map((cmd) => `${cmd.name} - ${cmd.description}`);
-    const panelLines = panels.map((cmd) => `${cmd.name} - ${cmd.description}`);
+    const sections = SECTIONS.map((section, i) => {
+      const names = i === 0 ? [...section.names, ...unlisted] : section.names;
+      const lines = names
+        .map((name) => getCommand(name))
+        .filter((cmd): cmd is Command => cmd !== undefined)
+        .map((cmd) => `${cmd.name} - ${cmd.description}`);
+      return `${section.header}\n${lines.join("\n")}`;
+    });
 
-    const content =
-      "Nivel 1\n" +
-      level1Lines.join("\n") +
-      "\n\nPaneles\n" +
-      panelLines.join("\n");
-
-    return { kind: "text", content };
+    return { kind: "text", content: sections.join("\n\n") };
   },
 };
