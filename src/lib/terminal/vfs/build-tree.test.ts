@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildTree, isHiddenName } from "./build-tree";
+import { buildTree, isHiddenName, stripSurroundingBlankLines } from "./build-tree";
+
+describe("stripSurroundingBlankLines", () => {
+  it("removes the blank-line residue rawContent() leaves after the frontmatter block", () => {
+    expect(stripSurroundingBlankLines("\n\n# about\n\n<!-- TODO -->\n")).toBe(
+      "# about\n\n<!-- TODO -->",
+    );
+  });
+
+  it("preserves internal blank lines and content without residue", () => {
+    expect(stripSurroundingBlankLines("line one\n\nline two")).toBe("line one\n\nline two");
+  });
+});
 
 describe("isHiddenName", () => {
   it("marks dot-prefixed on-disk names as hidden (WR-05)", () => {
@@ -29,6 +41,7 @@ describe("buildTree", () => {
     if (readme?.type === "file") {
       expect(readme.content).toContain("tonatiuham");
       expect(readme.content).not.toContain("title:"); // frontmatter must be stripped
+      expect(readme.content).not.toMatch(/^\s*\n/); // no leading blank-line residue
     }
   });
 

@@ -29,6 +29,13 @@ export function isHiddenName(name: string): boolean {
   return name.startsWith(".");
 }
 
+// Astro's rawContent() removes the frontmatter block but keeps the blank
+// lines that surrounded it, so content would start with empty lines that
+// `cat` renders as a visible gap. Exported for direct test coverage.
+export function stripSurroundingBlankLines(raw: string): string {
+  return raw.replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
+}
+
 // Walks/creates the directory chain for every segment except the last
 // (the filename), returning the parent DirNode ready to receive a child.
 // Shared by both the .md and .pdf glob loops so directory-node construction
@@ -69,7 +76,7 @@ export async function buildTree(): Promise<DirNode> {
     const fileNode: FileNode = {
       name: filename,
       type: "file",
-      content: mod.rawContent(), // frontmatter already stripped by Astro
+      content: stripSurroundingBlankLines(mod.rawContent()), // frontmatter stripped by Astro; blank-line residue trimmed here
     };
     if (isHiddenName(filename)) fileNode.hidden = true;
     cursor.children[filename] = fileNode;
