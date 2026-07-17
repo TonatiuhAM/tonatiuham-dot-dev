@@ -13,50 +13,67 @@ function makeTestContext(): TerminalContext {
   };
 }
 
+// Nerd Font Mono codepoints used by formatLsLong.ts's iconFor — expressed as
+// \u escapes here (not typed literally) so the expected golden strings below
+// never depend on this file's own byte encoding surviving intact.
+const ICON_DIR = "";
+const ICON_EXECUTABLE = "";
+const ICON_MARKDOWN = "";
+const ICON_FILE = "";
+
 describe("ls", () => {
-  it("lists a directory containing a single plain file with default variant", () => {
+  it("lists a directory containing a single plain file in eza-style long format", () => {
     const ctx = makeTestContext();
     ctx.vfs.cd("personal");
     const result = ls.execute([], "", ctx);
+    const aboutRow = `.rwxrwxr-x  tonatiuham rhcsa   52 B  Sun Dec 29 11:46:32 2024 -- ${ICON_MARKDOWN} about.md`;
     expect(result).toEqual({
       kind: "text",
-      content: "about.md",
-      entries: [{ text: "about.md", variant: "default" }],
+      content: aboutRow,
+      entries: [{ text: aboutRow, variant: "default" }],
     });
   });
 
   it("assigns dir/executable/default variants and sorts entries alphabetically, omitting hidden entries by default", () => {
     const ctx = makeTestContext();
     const result = ls.execute([], "", ctx);
+    const cmatrixRow = `.rwxrwxr-x  tonatiuham rhcsa   170.8 KB  Wed Jun 18 13:00:48 2025 -- ${ICON_EXECUTABLE} cmatrix`;
+    const developmentRow = `drwxrwxr-x  tonatiuham rhcsa   3.7 KB  Fri Oct 04 15:25:40 2024 -- ${ICON_DIR} development`;
+    const personalRow = `drwxrwxr-x  tonatiuham rhcsa   160 B  Wed Jan 29 04:51:46 2025 -- ${ICON_DIR} personal`;
     expect(result).toEqual({
       kind: "text",
-      content: "cmatrix\ndevelopment\npersonal",
+      content: [cmatrixRow, developmentRow, personalRow].join("\n"),
       entries: [
-        { text: "cmatrix", variant: "executable" },
-        { text: "development", variant: "dir" },
-        { text: "personal", variant: "dir" },
+        { text: cmatrixRow, variant: "executable" },
+        { text: developmentRow, variant: "dir" },
+        { text: personalRow, variant: "dir" },
       ],
     });
   });
 
-  it("includes hidden entries when -a is passed", () => {
+  it("includes hidden entries in the same long format when -a is passed", () => {
     const ctx = makeTestContext();
     const result = ls.execute(["-a"], "", ctx);
+    const secretRow = `.rwxrwxr-x  tonatiuham rhcsa   3 B  Tue Jul 09 08:55:19 2024 -- ${ICON_FILE} .secret.txt`;
+    const cmatrixRow = `.rwxrwxr-x  tonatiuham rhcsa   170.8 KB  Wed Jun 18 13:00:48 2025 -- ${ICON_EXECUTABLE} cmatrix`;
+    const developmentRow = `drwxrwxr-x  tonatiuham rhcsa   3.7 KB  Fri Oct 04 15:25:40 2024 -- ${ICON_DIR} development`;
+    const personalRow = `drwxrwxr-x  tonatiuham rhcsa   160 B  Wed Jan 29 04:51:46 2025 -- ${ICON_DIR} personal`;
     expect(result).toEqual({
       kind: "text",
-      content: ".secret.txt\ncmatrix\ndevelopment\npersonal",
+      content: [secretRow, cmatrixRow, developmentRow, personalRow].join("\n"),
       entries: [
-        { text: ".secret.txt", variant: "default" },
-        { text: "cmatrix", variant: "executable" },
-        { text: "development", variant: "dir" },
-        { text: "personal", variant: "dir" },
+        { text: secretRow, variant: "default" },
+        { text: cmatrixRow, variant: "executable" },
+        { text: developmentRow, variant: "dir" },
+        { text: personalRow, variant: "dir" },
       ],
     });
   });
 
   it("buildEntries hides hidden DIRECTORIES too, not just files (WR-05 regression)", () => {
     // The spec's hidden trap entry (/home/.secret-files/) is a directory —
-    // the hidden filter must be type-agnostic.
+    // the hidden filter must be type-agnostic. buildEntries is tree.ts's
+    // short bare-name contract, untouched by the long-format rewrite.
     const nodes: VFSNode[] = [
       { name: ".secret-files", type: "dir", children: {}, hidden: true },
       { name: "visible.md", type: "file", content: "x" },
@@ -66,6 +83,27 @@ describe("ls", () => {
       { text: ".secret-files", variant: "dir" },
       { text: "visible.md", variant: "default" },
     ]);
+  });
+
+  it("produces the identical long-format row for the same directory reached via a relative arg vs a prior cd (canonical-path stability, D-02)", () => {
+    const cdCtx = makeTestContext();
+    cdCtx.vfs.cd("personal");
+    const viaCd = ls.execute([], "", cdCtx);
+
+    const freshCtx = makeTestContext();
+    const viaRelativeArg = ls.execute(["personal"], "", freshCtx);
+
+    if (viaCd.kind !== "text" || viaRelativeArg.kind !== "text") {
+      throw new Error("expected both ls invocations to succeed");
+    }
+    expect(viaCd.content).toBe(viaRelativeArg.content);
+  });
+
+  it("produces identical output across two consecutive calls on the same context (determinism, no current-time/random leak)", () => {
+    const ctx = makeTestContext();
+    const first = ls.execute([], "", ctx);
+    const second = ls.execute([], "", ctx);
+    expect(first).toEqual(second);
   });
 
   it("returns a translated not-found error for a missing path", () => {
