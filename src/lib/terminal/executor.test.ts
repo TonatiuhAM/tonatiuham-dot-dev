@@ -87,6 +87,32 @@ describe("execute — cmatrix/tetris rejected in any pipeline position (CMD-05, 
   });
 });
 
+describe("execute — less rejected outside the final pipeline position or with a redirect (N2-07)", () => {
+  it("rejects less when it is not the final pipeline stage", () => {
+    const pipeline = parsePipeline("echo hi | less | cat");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: syntax error near unexpected token '|'",
+    });
+  });
+
+  it("rejects less carrying a redirect even as the final stage (Pitfall-1 regression guard)", () => {
+    const vfs = makeTestVFS();
+    const pipeline = parsePipeline("echo hi | less > out.txt");
+    const result = execute(pipeline, makeCtx(vfs));
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: syntax error near unexpected token '|'",
+    });
+    // Confirms no file was silently written to the overlay.
+    expect(vfs.cat("out.txt")).toEqual({
+      ok: false,
+      error: "No such file or directory",
+    });
+  });
+});
+
 describe("execute — unknown command early exit", () => {
   it("stops the pipeline immediately when the first stage is not found, never running later stages", () => {
     const pipeline = parsePipeline("nonexistent | echo hi");

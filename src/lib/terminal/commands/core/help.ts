@@ -25,11 +25,12 @@ const SECTIONS: ReadonlyArray<{ header: string; names: string[] }> = [
       "wc",
       "whoami",
       "man",
+      "less",
     ],
   },
   {
     header: "Information",
-    names: ["contact", "download-cv", "fastfetch", "music"],
+    names: ["contact", "download-cv", "fastfetch", "music", "about", "projects", "cv"],
   },
   {
     header: "Easter Eggs",

@@ -124,6 +124,27 @@ const MAN_PAGES: Record<string, ManPage> = {
       "Abre un panel lateral con Tetris jugable. No admite pipes ni redirección.",
     examples: ["tetris"],
   },
+  about: {
+    usage: "about",
+    description: "Muestra información personal y trayectoria en un pager con formato.",
+    examples: ["about"],
+  },
+  projects: {
+    usage: "projects",
+    description: "Muestra los proyectos de desarrollo en un pager con formato.",
+    examples: ["projects"],
+  },
+  cv: {
+    usage: "cv",
+    description: "Muestra el currículum en un pager con formato.",
+    examples: ["cv"],
+  },
+  less: {
+    usage: "less",
+    description:
+      "Pagina el contenido de stdin, sin renderizar (recibe entrada por pipe).",
+    examples: ["cat about.md | less"],
+  },
 };
 
 export const man: Command = {
