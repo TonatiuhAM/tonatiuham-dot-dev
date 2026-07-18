@@ -60,6 +60,7 @@ describe("terminalReducer", () => {
         lines: [{ id: 0, text: "a", variant: "default" }],
         nextLineId: 3,
         commandHistory: ["ls", "cd personal"],
+        pagerOpen: null,
       };
       const next = terminalReducer(state, { type: "CLEAR" });
       expect(next.lines).toEqual([]);

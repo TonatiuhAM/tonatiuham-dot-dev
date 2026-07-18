@@ -14,6 +14,7 @@ import {
   initialTerminalState,
   terminalReducer,
   type OutputLine,
+  type PagerData,
 } from "./terminalReducer";
 
 export interface UseTerminalResult {
@@ -22,6 +23,8 @@ export interface UseTerminalResult {
   submit: (input: string) => void;
   clearOutput: () => void;
   history: readonly string[];
+  pagerOpen: PagerData | null;
+  closePager: () => void;
 }
 
 export function useTerminal(vfs: VFS | null): UseTerminalResult {
@@ -61,6 +64,13 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     };
 
     const result = execute(parsed, ctx);
+    if (result.kind === "pager") {
+      dispatch({
+        type: "OPEN_PAGER",
+        pager: { filename: result.filename, content: result.content, rendered: result.rendered },
+      });
+      return;
+    }
     const lines = commandResultToLines(result);
     if (lines.length > 0) {
       dispatch({ type: "APPEND_LINES", lines });
@@ -78,5 +88,7 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     submit,
     clearOutput: () => dispatch({ type: "CLEAR" }),
     history: state.commandHistory,
+    pagerOpen: state.pagerOpen,
+    closePager: () => dispatch({ type: "CLOSE_PAGER" }),
   };
 }
