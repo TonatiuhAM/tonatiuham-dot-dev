@@ -33,6 +33,10 @@ const ALL_MAN_COMMANDS = [
   "download-cv",
   "cmatrix",
   "tetris",
+  "about",
+  "projects",
+  "cv",
+  "less",
 ];
 
 describe("man", () => {

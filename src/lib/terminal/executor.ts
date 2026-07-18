@@ -33,6 +33,16 @@ export function execute(pipeline: Pipeline, ctx: TerminalContext): CommandResult
       return { kind: "error", message: `${cmd.name}: no admite pipes ni redirección` };
     }
 
+    // less must be the final pipeline stage and cannot carry a redirect —
+    // checked BEFORE execute(), same as the panel-command guard above. The
+    // redirect check must run even when less IS last: otherwise `cat x | less
+    // > out.txt` would silently write an empty file, since less's `pager`-kind
+    // result maps to stdin = "" in the redirect-write branch below
+    // (Especificaciones/parser.md §6.2, RESEARCH.md Pitfall 1).
+    if (cmd.name === "less" && (!isLast || parsed.redirect)) {
+      return { kind: "error", message: "zsh: syntax error near unexpected token '|'" };
+    }
+
     const result = cmd.execute(parsed.args, stdin, ctx);
     if (result.kind === "error") return result;
 

@@ -1,18 +1,22 @@
 // Registers every command with the registry — import this module once for its
 // side effects, before calling execute()
+import { about } from "./core/about";
 import { cat } from "./core/cat";
 import { cd } from "./core/cd";
 import { clear } from "./core/clear";
 import { contact } from "./core/contact";
+import { cv } from "./core/cv";
 import { downloadCv } from "./core/download-cv";
 import { echo } from "./core/echo";
 import { fastfetch } from "./core/fastfetch";
 import { grep } from "./core/grep";
 import { help } from "./core/help";
 import { history } from "./core/history";
+import { less } from "./core/less";
 import { ls } from "./core/ls";
 import { man } from "./core/man";
 import { music } from "./core/music";
+import { projects } from "./core/projects";
 import { pwd } from "./core/pwd";
 import { tree } from "./core/tree";
 import { wc } from "./core/wc";
@@ -40,3 +44,7 @@ register(contact);
 register(music);
 register(downloadCv);
 register(fastfetch);
+register(about);
+register(cv);
+register(projects);
+register(less);
