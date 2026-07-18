@@ -24,6 +24,17 @@
   font-display: block;
 }
 
+/* Bold weight, activated in Phase 4 exclusively for the pager's rendered-mode
+   markdown headers and **bold** inline emphasis — same font-display: block
+   rationale as Regular (no synthesized/faux-bold rendering ever). */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
 /* Root terminal shell: white-space: pre is the fix for the ASCII banner
    rendering as an unrecognizable block mush — without it, the browser's
    default whitespace-collapsing rule squashes every run of consecutive
@@ -185,4 +196,116 @@ body {
   /* iOS safe-area: keep content clear of the home-indicator region
      (Phase 1 fix, preserved unchanged). */
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Pager overlay (Phase 4) — D-03: the pager IS the terminal taking over 100%
+   of the area, not a visually distinct modal, so it reuses the exact same
+   flex-column shell shape and background as .terminal. */
+.pager {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--color-bg);
+}
+
+/* min-height: 0 is the same flexbox overflow-trap fix as .terminal-output;
+   padding matches .terminal's own padding so content doesn't visually jump
+   horizontally when the pager replaces the terminal (D-03). scrollbar-width
+   (Firefox) + the ::-webkit-scrollbar rule below (Chromium/Safari) together
+   hide the scrollbar across all supported browsers (D-08) — position is
+   communicated only via the status bar. */
+.pager-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  scrollbar-width: none;
+}
+
+.pager-content::-webkit-scrollbar {
+  display: none;
+}
+
+.pager-status-bar {
+  flex: 0 0 auto;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 8px 16px;
+  color: var(--color-dim);
+}
+
+/* Rendered-mode markdown element overrides (react-markdown output only).
+   Headers stay at Body size (16px) per UI-SPEC's locked override — never
+   scaled up — so the status bar's source-line-count estimate stays honest;
+   headers are differentiated by color + weight only. */
+.pager-content--rendered h1 {
+  color: var(--color-purple);
+  font-weight: 700;
+  font-size: 16px;
+  margin: 24px 0;
+}
+
+.pager-content--rendered h2 {
+  color: var(--color-blue);
+  font-weight: 700;
+  font-size: 16px;
+  margin: 24px 0;
+}
+
+.pager-content--rendered h3 {
+  color: var(--color-green);
+  font-weight: 700;
+  font-size: 16px;
+  margin: 24px 0;
+}
+
+.pager-content--rendered strong {
+  font-weight: 700;
+  color: var(--color-fg);
+}
+
+.pager-content--rendered em {
+  font-style: italic;
+  color: var(--color-fg);
+}
+
+.pager-content--rendered blockquote {
+  color: var(--color-dim);
+  font-style: italic;
+  border: none;
+  margin-left: 24px;
+}
+
+.pager-content--rendered code {
+  color: var(--color-green);
+  background: var(--color-bg-secondary);
+  padding: 0 4px;
+}
+
+.pager-content--rendered pre {
+  background: var(--color-bg-secondary);
+  padding: 16px;
+}
+
+.pager-content--rendered pre code {
+  padding: 0;
+  background: none;
+}
+
+/* Targets ONLY the bullet/number glyph — color is NOT set on ul/ol/li
+   themselves, since color is inherited and would cascade dim onto the list
+   item text (UI-SPEC Color table: list item text stays default fg). */
+.pager-content--rendered li::marker {
+  color: var(--color-dim);
+}
+
+.pager-content--rendered hr {
+  border: none;
+  border-top: 1px solid var(--color-dim);
+  margin: 24px 0;
+}
+
+.pager-content--rendered p,
+.pager-content--rendered li {
+  margin: 8px 0;
 }
