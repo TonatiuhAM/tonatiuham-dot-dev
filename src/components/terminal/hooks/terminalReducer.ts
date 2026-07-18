@@ -8,16 +8,27 @@ export interface OutputLine {
   variant: LineVariant;
 }
 
+// Data backing an open pager overlay — sourced directly from a kernel
+// `CommandResult` of kind "pager" (see useTerminal.ts's OPEN_PAGER dispatch).
+export interface PagerData {
+  filename: string;
+  content: string;
+  rendered: boolean;
+}
+
 export interface TerminalState {
   lines: OutputLine[];
   nextLineId: number;
   commandHistory: string[];
+  pagerOpen: PagerData | null;
 }
 
 export type TerminalAction =
   | { type: "APPEND_LINES"; lines: { text: string; variant: LineVariant }[] }
   | { type: "CLEAR" }
-  | { type: "PUSH_HISTORY"; command: string };
+  | { type: "PUSH_HISTORY"; command: string }
+  | { type: "OPEN_PAGER"; pager: PagerData }
+  | { type: "CLOSE_PAGER" };
 
 // UI-06: hard cap on retained output lines regardless of how much a single
 // command or session produces.
@@ -27,6 +38,7 @@ export const initialTerminalState: TerminalState = {
   lines: [],
   nextLineId: 0,
   commandHistory: [],
+  pagerOpen: null,
 };
 
 export function terminalReducer(state: TerminalState, action: TerminalAction): TerminalState {
@@ -51,6 +63,10 @@ export function terminalReducer(state: TerminalState, action: TerminalAction): T
       return { ...state, lines: [] };
     case "PUSH_HISTORY":
       return { ...state, commandHistory: [...state.commandHistory, action.command] };
+    case "OPEN_PAGER":
+      return { ...state, pagerOpen: action.pager };
+    case "CLOSE_PAGER":
+      return { ...state, pagerOpen: null };
     default:
       return state;
   }
@@ -104,8 +120,10 @@ export function commandResultToLines(
         },
       ];
     case "pager":
-      // Defensive — no Phase 3 command returns this kind, but the switch
-      // must be exhaustive for TypeScript.
-      return [{ text: `${result.filename}: el pager llega en la Fase 4`, variant: "default" }];
+      // Dead code in practice: useTerminal.ts intercepts 'pager' results
+      // before commandResultToLines is ever called (see OPEN_PAGER dispatch)
+      // and routes them into TerminalState.pagerOpen instead of scrollback.
+      // Kept only so this switch remains exhaustive for TypeScript.
+      return [];
   }
 }
