@@ -5,6 +5,7 @@ import {
   commandResultToLines,
   initialTerminalState,
   terminalReducer,
+  type PagerData,
   type TerminalState,
 } from "./terminalReducer";
 
@@ -59,6 +60,7 @@ describe("terminalReducer", () => {
         lines: [{ id: 0, text: "a", variant: "default" }],
         nextLineId: 3,
         commandHistory: ["ls", "cd personal"],
+        pagerOpen: null,
       };
       const next = terminalReducer(state, { type: "CLEAR" });
       expect(next.lines).toEqual([]);
@@ -72,6 +74,30 @@ describe("terminalReducer", () => {
       const state: TerminalState = { ...initialTerminalState, commandHistory: ["ls"] };
       const next = terminalReducer(state, { type: "PUSH_HISTORY", command: "cd personal" });
       expect(next.commandHistory).toEqual(["ls", "cd personal"]);
+    });
+  });
+
+  describe("OPEN_PAGER / CLOSE_PAGER", () => {
+    it("OPEN_PAGER sets pagerOpen and CLOSE_PAGER clears it back to null, without touching other fields", () => {
+      const pager: PagerData = { filename: "about.md", content: "# About", rendered: true };
+      const state: TerminalState = {
+        ...initialTerminalState,
+        lines: [{ id: 0, text: "a", variant: "default" }],
+        nextLineId: 1,
+        commandHistory: ["ls"],
+      };
+
+      const opened = terminalReducer(state, { type: "OPEN_PAGER", pager });
+      expect(opened.pagerOpen).toEqual(pager);
+      expect(opened.lines).toEqual(state.lines);
+      expect(opened.nextLineId).toBe(state.nextLineId);
+      expect(opened.commandHistory).toEqual(state.commandHistory);
+
+      const closed = terminalReducer(opened, { type: "CLOSE_PAGER" });
+      expect(closed.pagerOpen).toBeNull();
+      expect(closed.lines).toEqual(state.lines);
+      expect(closed.nextLineId).toBe(state.nextLineId);
+      expect(closed.commandHistory).toEqual(state.commandHistory);
     });
   });
 });
@@ -149,15 +175,13 @@ describe("commandResultToLines", () => {
     ]);
   });
 
-  it("returns a placeholder line for pager results", () => {
+  it("returns [] for pager results (handled upstream by useTerminal, not this function)", () => {
     const result: CommandResult = {
       kind: "pager",
       content: "raw content",
       filename: "about.md",
       rendered: true,
     };
-    expect(commandResultToLines(result)).toEqual([
-      { text: "about.md: el pager llega en la Fase 4", variant: "default" },
-    ]);
+    expect(commandResultToLines(result)).toEqual([]);
   });
 });
