@@ -8,6 +8,7 @@ import { VFS } from "../../lib/terminal/vfs/vfs";
 import { useCommandHistory } from "./hooks/useCommandHistory";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useTerminal } from "./hooks/useTerminal";
+import Pager from "./Pager";
 import TerminalInput from "./TerminalInput";
 import TerminalOutput from "./TerminalOutput";
 import TerminalPrompt from "./TerminalPrompt";
@@ -42,10 +43,10 @@ export default function Terminal() {
     // anyway, but omitting it keeps intent clear: this effect keys on vfs).
   }, [vfs]);
 
-  // `enabled` is hardcoded true this phase — no pager/panel exists yet to
-  // gate against. Phase 4/6 will change this to
-  // `pagerOpen === null && activePanel === null` once those features land.
-  useKeyboardShortcuts({ onClear: terminal.clearOutput }, true);
+  // Disabled while the pager is open so Ctrl+L/Ctrl+C don't fire underneath
+  // the full-screen pager overlay. Phase 6 will AND in an `activePanel ===
+  // null` condition alongside this one once panels land — not now.
+  useKeyboardShortcuts({ onClear: terminal.clearOutput }, terminal.pagerOpen === null);
 
   return (
     // Scrollback sits above; the live two-line prompt (path + input) always
@@ -63,16 +64,22 @@ export default function Terminal() {
         if (sel === null || sel.isCollapsed) inputRef.current?.focus();
       }}
     >
-      <TerminalOutput lines={terminal.lines} />
-      <TerminalPrompt cwd={terminal.cwd}>
-        <TerminalInput
-          onSubmit={terminal.submit}
-          historyPrev={history.prev}
-          historyNext={history.next}
-          onHistoryReset={history.reset}
-          inputRef={inputRef}
-        />
-      </TerminalPrompt>
+      {terminal.pagerOpen !== null ? (
+        <Pager state={terminal.pagerOpen} onClose={terminal.closePager} />
+      ) : (
+        <>
+          <TerminalOutput lines={terminal.lines} />
+          <TerminalPrompt cwd={terminal.cwd}>
+            <TerminalInput
+              onSubmit={terminal.submit}
+              historyPrev={history.prev}
+              historyNext={history.next}
+              onHistoryReset={history.reset}
+              inputRef={inputRef}
+            />
+          </TerminalPrompt>
+        </>
+      )}
     </div>
   );
 }
