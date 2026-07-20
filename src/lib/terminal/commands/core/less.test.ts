@@ -27,4 +27,24 @@ describe("less", () => {
       message: "less: falta contenido de entrada",
     });
   });
+
+  it("falls back to a file argument when stdin is empty, opening the raw pager", () => {
+    const ctx = makeTestContext();
+    const result = less.execute(["personal/about.md"], "", ctx);
+    expect(result).toEqual({
+      kind: "pager",
+      content: "# About\nI use Linux and Hyprland daily.\nTest content",
+      filename: "personal/about.md",
+      rendered: false,
+    });
+  });
+
+  it("returns a translated not-found error for a missing standalone file argument", () => {
+    const ctx = makeTestContext();
+    const result = less.execute(["nope.md"], "", ctx);
+    expect(result).toEqual({
+      kind: "error",
+      message: "less: nope.md: no existe el archivo o directorio",
+    });
+  });
 });
