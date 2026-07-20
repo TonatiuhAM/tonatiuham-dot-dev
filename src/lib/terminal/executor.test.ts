@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { execute } from "./executor";
 import { parse } from "./parser/parser";
 import { makeTestVFS } from "./vfs/test-helpers";
-import type { VFS } from "./vfs/vfs";
+import { VFS } from "./vfs/vfs";
+import type { DirNode } from "./vfs/nodes";
 import type { TerminalContext } from "./commands/types";
 import type { Pipeline } from "./parser/types";
 
@@ -20,6 +21,42 @@ function parsePipeline(input: string): Pipeline {
     throw new Error(`expected a valid pipeline, got ParseError: ${pipeline.message}`);
   }
   return pipeline;
+}
+
+// makeTestVFS()'s shared fixture has no profession/cv.md — cv-specific tests
+// below need their own small tree that genuinely has that file (mirrors
+// cv.test.ts's makeTestVFSWithCv helper).
+function makeTestVFSWithCv(): VFS {
+  const tree: DirNode = {
+    name: "/",
+    type: "dir",
+    children: {
+      home: {
+        name: "home",
+        type: "dir",
+        children: {
+          tonatiuham: {
+            name: "tonatiuham",
+            type: "dir",
+            children: {
+              profession: {
+                name: "profession",
+                type: "dir",
+                children: {
+                  "cv.md": {
+                    name: "cv.md",
+                    type: "file",
+                    content: "# CV\nSysadmin background.",
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+  return new VFS(tree, ["home", "tonatiuham"]);
 }
 
 describe("execute — pipeline stdin/stdout threading (CMD-03)", () => {
@@ -109,6 +146,65 @@ describe("execute — less rejected outside the final pipeline position or with 
     expect(vfs.cat("out.txt")).toEqual({
       ok: false,
       error: "No such file or directory",
+    });
+  });
+});
+
+describe("execute — pager-producing commands rejected in non-final position or with a redirect (N2-07 generalized, CR-01)", () => {
+  it("rejects `about > out.txt` (single-stage pipeline with a redirect) and writes no file", () => {
+    const vfs = makeTestVFS();
+    const pipeline = parsePipeline("about > out.txt");
+    const result = execute(pipeline, makeCtx(vfs));
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: syntax error near unexpected token '|'",
+    });
+    expect(vfs.cat("out.txt")).toEqual({
+      ok: false,
+      error: "No such file or directory",
+    });
+  });
+
+  it("rejects `about | wc` (about not the final stage) instead of letting wc run on empty stdin", () => {
+    const pipeline = parsePipeline("about | wc");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: syntax error near unexpected token '|'",
+    });
+  });
+
+  it("rejects `cv >> out.txt` (append-redirect variant, single stage) and writes no file", () => {
+    const vfs = makeTestVFSWithCv();
+    const pipeline = parsePipeline("cv >> out.txt");
+    const result = execute(pipeline, makeCtx(vfs));
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: syntax error near unexpected token '|'",
+    });
+    expect(vfs.cat("out.txt")).toEqual({
+      ok: false,
+      error: "No such file or directory",
+    });
+  });
+
+  it("rejects `projects | wc` (projects not the final stage)", () => {
+    const pipeline = parsePipeline("projects | wc");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "error",
+      message: "zsh: syntax error near unexpected token '|'",
+    });
+  });
+
+  it("regression guard: `about` alone as the sole final stage with no redirect still opens the pager", () => {
+    const pipeline = parsePipeline("about");
+    const result = execute(pipeline, makeCtx());
+    expect(result).toEqual({
+      kind: "pager",
+      content: "# About\nI use Linux and Hyprland daily.\nTest content",
+      filename: "about.md",
+      rendered: true,
     });
   });
 });
