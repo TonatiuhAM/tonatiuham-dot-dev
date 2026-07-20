@@ -33,18 +33,32 @@ export function execute(pipeline: Pipeline, ctx: TerminalContext): CommandResult
       return { kind: "error", message: `${cmd.name}: no admite pipes ni redirección` };
     }
 
-    // less must be the final pipeline stage and cannot carry a redirect —
-    // checked BEFORE execute(), same as the panel-command guard above. The
-    // redirect check must run even when less IS last: otherwise `cat x | less
-    // > out.txt` would silently write an empty file, since less's `pager`-kind
-    // result maps to stdin = "" in the redirect-write branch below
-    // (Especificaciones/parser.md §6.2, RESEARCH.md Pitfall 1).
+    // less is the one command that must NEVER even run mid-pipe or with a
+    // redirect attached — checked BEFORE execute() so its exact error timing
+    // (never invoking cmd.execute() at all) is preserved regardless of what
+    // the generalized post-execute check below would otherwise decide once
+    // less's own result came back. The redirect check must run even when
+    // less IS last: otherwise `cat x | less > out.txt` would silently write
+    // an empty file, since less's `pager`-kind result maps to stdin = "" in
+    // the redirect-write branch below (Especificaciones/parser.md §6.2,
+    // RESEARCH.md Pitfall 1).
     if (cmd.name === "less" && (!isLast || parsed.redirect)) {
       return { kind: "error", message: "zsh: syntax error near unexpected token '|'" };
     }
 
     const result = cmd.execute(parsed.args, stdin, ctx);
     if (result.kind === "error") return result;
+
+    // Generalizes the less-specific guard above to every pager-producing
+    // command (about/cv/projects today, any future one tomorrow) without
+    // further executor changes: a `pager`-kind result is only ever valid as
+    // the pipeline's sole final output. Placed BEFORE `lastResult = result`
+    // and the redirect-write branch below so a rejected pager result is
+    // never threaded into stdin, never assigned to lastResult, and never
+    // reaches the VFS overlay write (Especificaciones/parser.md §7.3/§10).
+    if (result.kind === "pager" && (!isLast || parsed.redirect)) {
+      return { kind: "error", message: "zsh: syntax error near unexpected token '|'" };
+    }
 
     lastResult = result;
     stdin = result.kind === "text" ? result.content : "";
