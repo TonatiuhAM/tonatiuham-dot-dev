@@ -38,6 +38,7 @@ key-files:
     - src/lib/terminal/commands/types.ts  # added post-checkpoint round 2 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
     - src/lib/terminal/commands/core/fastfetch.ts  # added post-checkpoint round 2 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
     - src/lib/terminal/commands/core/fastfetch.test.ts  # added post-checkpoint round 2 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
+    - src/components/terminal/hooks/useTerminal.ts  # added post-checkpoint round 4 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
 
 key-decisions:
   - "useIsMobile/useKeyboardInset/computeKeyboardInset use named exports (not default), consistent with the project's existing hook/utility convention (useTerminal, useCommandHistory, computePagerScroll) — the plan's action text said 'exporting a default hook' but CLAUDE.md's naming convention (named exports for functions/hooks, default only for React components) takes precedence per the project's own documented rule"
@@ -53,11 +54,11 @@ duration: ~35min (Tasks 1-2 only; Task 3 checkpoint pending)
 completed: 2026-07-20
 ---
 
-# Phase 5 Plan 2: Mobile Chip Bar + Keyboard-Avoidance Summary (Tasks 1-2 complete, Task 3 checkpoint pending)
+# Phase 5 Plan 2: Mobile Chip Bar + Keyboard-Avoidance Summary (Complete — all 3 tasks, Task 3 approved after 4 human-verify rounds)
 
 **Mobile-only chip bar (help/about/projects/cv/contact + Tab/↑/↓) wired through the same `terminal.submit`/`TerminalInputHandle` paths a typed command takes, plus a `window.visualViewport`-driven `--keyboard-inset` CSS custom property replacing the previous `100dvh`-only keyboard-avoidance behavior.**
 
-**Status: PARTIAL.** Tasks 1 and 2 (both `type="auto"`) are complete and committed. Task 3 is a `checkpoint:human-verify` with `gate="blocking"` requiring manual on-device mobile browser testing — this cannot be fabricated by the executor and is reported back to the orchestrator as a pending checkpoint (see execution report).
+**Status: COMPLETE.** Tasks 1 and 2 (both `type="auto"`) are complete and committed. Task 3 (`checkpoint:human-verify`, `gate="blocking"`) required 4 rounds of real-device Android testing and fixes (see dated sections below) before final approval — the human tester confirmed "Ahora si, todo funciona y me gusta como se ve" (2026-07-20). All must-haves verified end-to-end on a real device.
 
 ## Performance
 
@@ -174,7 +175,7 @@ This plan is **NOT** complete until Task 3 is run and approved by a human. The o
 
 ---
 *Phase: 05-mobile-ux*
-*Completed: PARTIAL — Tasks 1-2 only, 2026-07-20*
+*Completed: 2026-07-20 (Tasks 1-2 auto; Task 3 human-verify approved after 4 rounds)*
 
 ## Self-Check: PASSED
 
@@ -216,4 +217,30 @@ The human tester re-tested round 1's fixes (commit `42cda91`) on the same real A
 
 **Verification for all three (5-7):** `npm test` — 269/269 passing (up from 268; one new fastfetch assertion), no regressions. `npm run build` — succeeds, no new TypeScript errors. As with round 1, no `Pager.test.tsx`/render test exists for the visual CSS changes (no jsdom/@testing-library installed per 05-RESEARCH.md Pitfall 7) — this remains a manual-verification-only change pending a third human-verify pass on a real device.
 
-**Task 3 checkpoint is still open.** This round of fixes has NOT itself been verified on a real device — the executor cannot test on a physical phone. The orchestrator should route this back to the human tester for a third re-verification pass before Task 3/this plan can be marked complete.
+---
+
+### Human-verify-driven fixes (Task 3 checkpoint, round 3 — 2026-07-20)
+
+Root cause discovered: the human tester realized rounds 1-3 had all been evaluated in Chrome's "Desktop site" mode on their phone, not the real mobile render — so round 2's font values were being judged against the wrong layout entirely. Once viewing the actual mobile page, two things needed adjustment. Commits: `311aae4` (dial-back + CSS wrap rule), `29efc9d` (kernel branch for stacked banner layout).
+
+**Confirmed good, untouched this round:** `.pager-close-button` (all rules, base and mobile) and `.line-banner`'s `clamp(7px, 1.12vw, 11px)` scale — explicit human sign-off that both look and work correctly as shipped in round 2.
+
+**8. [Rule 4 - user-approved correction of a testing artifact] Round 2's font bump was too large once viewed in real mobile mode**
+- **Found during:** Task 3 human-verify round 3, real Android Chrome device (non-desktop-site mode)
+- **Issue:** `body`/`.chip-pill` at 20px, `.pager-status-bar` at 18px, and pager headings at 20px read as "muy muy grande" (way too big) once judged against the actual mobile render.
+- **Fix:** Dialed back inside the same `@media (max-width: 768px)` block: `body` 20px→17px, `.chip-pill` 20px→17px (with `min-height`/`min-width` reverted 48px→44px, the standard touch-target floor), `.pager-status-bar` 18px→15px, `.pager-content--rendered h1/h2/h3` 20px→17px. Nothing outside the media query touched — desktop unaffected.
+- **Files modified:** `src/styles/theme.css`
+- **Commit:** `311aae4`
+
+**9. [Rule 2 - missing critical functionality, cross-file mechanism] fastfetch's info block was unreadable squeezed beside the compact ASCII art**
+- **Found during:** Task 3 human-verify round 3, real Android Chrome device
+- **Issue:** The tester liked the round-2 compact `.line-banner` ASCII-art scaling but found the info block (OS/Host/Shell/WM/Uptime/Homelab packages/Building/Commands) unreadable riding along on the same row at that tiny `clamp(7px, 1.12vw, 11px)` scale. Explicit constraint: it must never need horizontal scroll — "es un simulador de terminal" (this is a terminal simulator; sideways scrolling breaks the illusion).
+- **Fix (new cross-file mechanism):** Added an **optional** `isMobile?: boolean` field to `TerminalContext` (`src/lib/terminal/commands/types.ts`) — optional specifically so the 22+ other `*.test.ts` files across `src/lib/terminal/commands/**` that construct `TerminalContext` literals keep compiling unchanged. Threaded from `Terminal.tsx`'s existing `useIsMobile()` value through `useTerminal(vfs, isMobile)`'s new second parameter into the `ctx` object `useTerminal.ts` builds. `fastfetch.ts`'s `execute()` now branches on `ctx.isMobile === true`: mobile returns `entries` with `ART_LINES` rows tagged `variant: "banner"` (unchanged compact treatment), followed by one blank `variant: "default"` separator, followed by `INFO_LINES` rows tagged with a new `variant: "banner-info"`; desktop (or `isMobile` absent/false) keeps the exact round-2 `composeSideBySide` side-by-side rows, all `variant: "banner"`, byte-for-byte unchanged. `content` (the plain joined string, for hypothetical stdin-piping) stays identical between both branches — only `entries`, what the scrollback renderer actually consumes, differs by device. `ART_LINES`/`INFO_LINES`/`composeSideBySide` remain byte-for-byte locked per the existing file-level comment and `Especificaciones/diseno-general.md`; `ART_LINES`/`INFO_LINES` were exported so the test file could assert against them directly instead of duplicating the locked strings. New `.line-banner-info` CSS rule overrides `.terminal`'s `white-space: pre` with `white-space: normal` so these prose lines wrap instead of ever overflowing — font-size intentionally not set, inherits the mobile body size from the media query above so future tuning stays in sync automatically.
+- **Files modified beyond this plan's original `files_modified` list:** `src/lib/terminal/commands/types.ts`, `src/lib/terminal/commands/core/fastfetch.ts`, `src/lib/terminal/commands/core/fastfetch.test.ts` (all already flagged in round 2) — **newly** also `src/components/terminal/hooks/useTerminal.ts` (signature change, additive) and `src/components/terminal/Terminal.tsx` (call-site update). This is the **third** cross-file deviation driven by the same Task 3 checkpoint (after `Pager.tsx` in round 1 and the `types.ts`/`fastfetch.ts` pair in round 2) — a narrowly-scoped, additive context extension (one optional field, zero blast radius on any other command or its tests), not an architecture violation.
+- **Tests:** `fastfetch.test.ts` extended with mobile-context assertions (`{ ...makeTestContext(), isMobile: true }`): art rows tagged `"banner"` first, one blank `"default"` separator, then `INFO_LINES` rows tagged `"banner-info"` with `text` exactly matching the locked `INFO_LINES` strings (no art padding mixed in); `content` asserted identical between mobile and desktop context calls.
+- **Files modified:** `src/lib/terminal/commands/types.ts`, `src/lib/terminal/commands/core/fastfetch.ts`, `src/lib/terminal/commands/core/fastfetch.test.ts`, `src/components/terminal/hooks/useTerminal.ts`, `src/components/terminal/Terminal.tsx`, `src/styles/theme.css`
+- **Commit:** `29efc9d`
+
+**Verification for both (8-9):** `npm test` full suite green (including the 22+ other `TerminalContext`-constructing test files, spot-checked for the new optional field causing zero compile impact). `npm run build` succeeds, no new TypeScript errors.
+
+**Round 4 human-verify result: APPROVED.** The human tester confirmed on the real Android device (non-desktop-site mode): "Ahora si, todo funciona y me gusta como se ve" (now yes, everything works and I like how it looks). Task 3's checkpoint gate is satisfied — chip bar, keyboard-avoidance, Tab-completion via chip, pager close button, and the mobile-adapted fastfetch banner all confirmed working end-to-end on a real device. Plan 05-02 is complete.
