@@ -16,11 +16,18 @@ export interface PagerData {
   rendered: boolean;
 }
 
+// Data backing an open panel overlay — sourced directly from a kernel
+// `CommandResult` of kind "panel" (see useTerminal.ts's OPEN_PANEL dispatch).
+export interface PanelData {
+  panelType: "cmatrix" | "tetris";
+}
+
 export interface TerminalState {
   lines: OutputLine[];
   nextLineId: number;
   commandHistory: string[];
   pagerOpen: PagerData | null;
+  activePanel: PanelData | null;
 }
 
 export type TerminalAction =
@@ -28,7 +35,9 @@ export type TerminalAction =
   | { type: "CLEAR" }
   | { type: "PUSH_HISTORY"; command: string }
   | { type: "OPEN_PAGER"; pager: PagerData }
-  | { type: "CLOSE_PAGER" };
+  | { type: "CLOSE_PAGER" }
+  | { type: "OPEN_PANEL"; panel: PanelData }
+  | { type: "CLOSE_PANEL" };
 
 // UI-06: hard cap on retained output lines regardless of how much a single
 // command or session produces.
@@ -39,6 +48,7 @@ export const initialTerminalState: TerminalState = {
   nextLineId: 0,
   commandHistory: [],
   pagerOpen: null,
+  activePanel: null,
 };
 
 export function terminalReducer(state: TerminalState, action: TerminalAction): TerminalState {
@@ -67,6 +77,12 @@ export function terminalReducer(state: TerminalState, action: TerminalAction): T
       return { ...state, pagerOpen: action.pager };
     case "CLOSE_PAGER":
       return { ...state, pagerOpen: null };
+    case "OPEN_PANEL":
+      // Plain-assignment replace is PANEL-03's entire single-slot mechanic —
+      // no "already open" branching needed, matching OPEN_PAGER above.
+      return { ...state, activePanel: action.panel };
+    case "CLOSE_PANEL":
+      return { ...state, activePanel: null };
     default:
       return state;
   }
@@ -111,14 +127,11 @@ export function commandResultToLines(
         .split("\n")
         .map((line) => ({ text: line, variant: "default" as LineVariant }));
     case "panel":
-      // Phase 3 has no panel UI yet (see 03-CONTEXT.md domain boundary) —
-      // panel commands surface a placeholder line instead of opening a panel.
-      return [
-        {
-          text: `${result.panelType}: el panel interactivo llega en la Fase 6, todavia no hay nada que ver aqui`,
-          variant: "default",
-        },
-      ];
+      // Dead code in practice: useTerminal.ts intercepts 'panel' results
+      // before commandResultToLines is ever called (see OPEN_PANEL dispatch)
+      // and routes them into TerminalState.activePanel instead of scrollback.
+      // Kept only so this switch remains exhaustive for TypeScript.
+      return [];
     case "pager":
       // Dead code in practice: useTerminal.ts intercepts 'pager' results
       // before commandResultToLines is ever called (see OPEN_PAGER dispatch)
