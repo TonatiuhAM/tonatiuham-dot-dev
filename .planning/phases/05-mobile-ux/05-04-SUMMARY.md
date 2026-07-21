@@ -68,7 +68,7 @@ Each automated task was committed atomically:
 
 1. **Task 1: usePanelKeys hook + PanelShell component** - `3da7a07` (feat)
 2. **Task 2: Wire PanelShell into Terminal.tsx and add panel-shell CSS** - `09c9a18` (feat)
-3. **Task 3: Manual on-device verification** - NOT YET RUN (blocking human-verify checkpoint)
+3. **Task 3: Manual on-device verification** - APPROVED (human-verify checkpoint, 2026-07-21). Human tester confirmed: "Puedo confirmar que todo funciona bien hasta el momento" (desktop 55/45 split + focus-follows-mouse, mobile full-view panel swap, close via q/Esc/✕/swipe-down, single-slot panel replacement).
 
 **Plan metadata:** this SUMMARY.md commit (below)
 
@@ -97,11 +97,11 @@ None - no external service configuration required.
 
 Tasks 1-2 (the entire automated implementation) are complete, committed, and green (`npm test` + `npm run build`). **Task 3 — a blocking `checkpoint:human-verify` — has NOT been run.** It requires a real desktop-mouse session and a real (or emulated) mobile-touch session to confirm focus-follows-mouse, the 55/45 split, mobile full-view swap, swipe-down-to-close, and single-slot panel replacement, none of which are observable under Vitest/jsdom (no DOM layout/pointer/touch simulation installed, per 05-RESEARCH.md Pitfall 7).
 
-This plan is **not complete** until Task 3 passes. Phase 6 (panels + easter eggs) depends on this plan's mechanic being human-confirmed correct before swapping in real `cmatrix`/`tetris` content.
+Task 3 is now approved. This plan is **complete**. Phase 6 (panels + easter eggs) can proceed to swap in real `cmatrix`/`tetris` content on top of this human-confirmed mechanic.
 
 ---
 *Phase: 05-mobile-ux*
-*Completed: PENDING — Task 3 checkpoint awaiting human verification*
+*Completed: 2026-07-21 (Tasks 1-2 auto; Task 3 human-verify approved)*
 
 ## Self-Check: PASSED
 
