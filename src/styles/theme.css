@@ -404,49 +404,81 @@ body {
    reported as too subtle to notice on a real device ("sigue siendo el
    mismo, se ve igual de pequeño") — these values go further, per explicit
    px targets from the round-2 UAT feedback rather than another incremental
-   guess. */
+   guess.
+
+   Round 4 (fourth human-verify pass): the tester discovered they had been
+   testing rounds 1-3 in Chrome's "Desktop site" mode the whole time — once
+   viewing the actual mobile-rendered page, round 2's 20px/18px values read
+   as "muy muy grande" (way too big). This is a testing-artifact correction,
+   not a bug in the round-2 fix itself: dial the sizes back down moderately
+   now that they're being judged against a real mobile render. */
 @media (max-width: 768px) {
   body {
-    font-size: 20px;
+    font-size: 17px;
   }
 
   .chip-pill {
-    font-size: 20px;
-    /* Still comfortably clears the 44px accessibility floor (base rule
-       above) — just roomier now that the label text inside is bigger. */
-    min-height: 48px;
-    min-width: 48px;
+    font-size: 17px;
+    /* Back down to the standard 44px touch-target floor (base rule above)
+       — round 2's extra 48px room was only needed to fit the larger 20px
+       label text, which round 4 reverses. */
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .pager-status-bar {
-    font-size: 18px;
+    font-size: 15px;
   }
 
   .pager-content--rendered h1,
   .pager-content--rendered h2,
   .pager-content--rendered h3 {
-    font-size: 20px;
+    font-size: 17px;
   }
 
-  /* Round 2 fix: the fastfetch ASCII banner is up to 137 monospace
-     characters wide (77-char art row + 2-char gap + up to 58-char info
-     line — see commands/core/fastfetch.ts's composeSideBySide) — far wider
-     than any phone screen at a readable font-size. The user explicitly does
-     not want to scroll to see it. Rather than force horizontal scrolling
-     for what is decorative/informational content, scale it down as a
-     single unit using viewport-width units so the widest row always fits
-     ~92vw exactly, regardless of device width — while everything
+  /* Round 2 fix: the fastfetch ASCII banner was, at the time, up to 137
+     monospace characters wide (77-char art row + 2-char gap + up to 58-char
+     info line — see commands/core/fastfetch.ts's composeSideBySide) — far
+     wider than any phone screen at a readable font-size. The user explicitly
+     does not want to scroll to see it. Rather than force horizontal
+     scrolling for what is decorative/informational content, scale it down
+     as a single unit using viewport-width units so the widest row always
+     fits ~92vw exactly, regardless of device width — while everything
      FUNCTIONAL (prompt, chips, real command output, pager) keeps the full
      readable size bump above. Character-width ratio (~0.6em per monospace
-     char) is empirical for JetBrains Mono; if fastfetch.ts's
-     ART_LINES/INFO_LINES content ever changes, recompute:
-     font-size-vw = (92 / maxRowChars) / 0.6.
+     char) is empirical for JetBrains Mono; if fastfetch.ts's ART_LINES
+     content ever changes, recompute: font-size-vw = (92 / maxRowChars) / 0.6.
      .terminal-output's overflow-x: auto (see above) stays in place as a
      safety net in case this vw estimate isn't perfectly tuned on some
-     device — not removed. */
+     device — not removed.
+
+     Round 4 update: on mobile, fastfetch.ts now tags ONLY the ART_LINES rows
+     (max 77 chars, not the full 137-char composed row) with this "banner"
+     variant — the info lines move to their own "banner-info" block below
+     (see .line-banner-info) instead of riding along on the same row at this
+     tiny scale. This rule's values are left untouched per explicit human
+     sign-off; only this comment is updated to describe current behavior. */
   .line-banner {
     font-size: clamp(7px, 1.12vw, 11px);
     line-height: 1.15;
+  }
+
+  /* Round 4 fix: the human tester liked the compact ASCII art staying
+     tiny (.line-banner above) but wanted the info block (OS/Host/Shell/
+     etc.) readable at normal size instead of squeezed beside the art —
+     fastfetch.ts now emits these as separate "banner-info" entries,
+     stacked below the art block on mobile only (see fastfetch.ts's
+     ctx.isMobile branch; this variant is never produced on desktop, so it
+     never needs a non-mobile counterpart rule). Overrides .terminal's
+     white-space: pre (which would otherwise force these plain sentences to
+     overflow instead of wrap) — these are natural prose lines, not
+     fixed-column art, so wrapping is correct and is what guarantees this
+     content never needs horizontal scroll ("es un simulador de terminal").
+     Font-size intentionally NOT set here: it inherits the mobile body size
+     from this same media query, so tuning that value later keeps this in
+     sync automatically. */
+  .line-banner-info {
+    white-space: normal;
   }
 
   /* Round 2 fix: round 1's close button existed but was reported as
