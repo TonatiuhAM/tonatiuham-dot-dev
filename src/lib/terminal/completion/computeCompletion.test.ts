@@ -1,0 +1,42 @@
+import "../commands/init";
+import { describe, expect, it } from "vitest";
+import { makeTestVFS } from "../vfs/test-helpers";
+import { getAllCommands } from "../commands/registry";
+import { computeCompletion } from "./computeCompletion";
+
+describe("computeCompletion", () => {
+  it("returns a unique completion at position 0 when only one command matches the fragment", () => {
+    const vfs = makeTestVFS();
+    expect(computeCompletion("cl", vfs)).toEqual({ type: "unique", completedInput: "clear" });
+  });
+
+  it("returns a sorted ambiguous candidate list at position 0 when multiple commands match", () => {
+    const vfs = makeTestVFS();
+    const result = computeCompletion("c", vfs);
+    if (result.type !== "ambiguous") throw new Error("expected ambiguous result");
+    expect(result.candidates).toEqual([...result.candidates].sort());
+    expect(result.candidates).toEqual(
+      expect.arrayContaining(["cat", "cd", "clear", "cmatrix"]),
+    );
+  });
+
+  it("completes position-N fragments against the cwd's VFS entries, never against command names", () => {
+    const vfs = makeTestVFS();
+    expect(computeCompletion("cat pers", vfs)).toEqual({
+      type: "unique",
+      completedInput: "cat personal",
+    });
+  });
+
+  it("returns none when no VFS entry in the cwd starts with the fragment", () => {
+    const vfs = makeTestVFS();
+    expect(computeCompletion("cat xyz", vfs)).toEqual({ type: "none" });
+  });
+
+  it("returns every registered command as ambiguous candidates for an empty fragment at position 0", () => {
+    const vfs = makeTestVFS();
+    const result = computeCompletion("", vfs);
+    if (result.type !== "ambiguous") throw new Error("expected ambiguous result");
+    expect(result.candidates.length).toBe(getAllCommands().length);
+  });
+});
