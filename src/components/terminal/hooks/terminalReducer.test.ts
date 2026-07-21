@@ -6,6 +6,7 @@ import {
   initialTerminalState,
   terminalReducer,
   type PagerData,
+  type PanelData,
   type TerminalState,
 } from "./terminalReducer";
 
@@ -61,6 +62,7 @@ describe("terminalReducer", () => {
         nextLineId: 3,
         commandHistory: ["ls", "cd personal"],
         pagerOpen: null,
+        activePanel: null,
       };
       const next = terminalReducer(state, { type: "CLEAR" });
       expect(next.lines).toEqual([]);
@@ -98,6 +100,44 @@ describe("terminalReducer", () => {
       expect(closed.lines).toEqual(state.lines);
       expect(closed.nextLineId).toBe(state.nextLineId);
       expect(closed.commandHistory).toEqual(state.commandHistory);
+    });
+  });
+
+  describe("OPEN_PANEL / CLOSE_PANEL", () => {
+    it("OPEN_PANEL sets activePanel and CLOSE_PANEL clears it back to null, without touching other fields", () => {
+      const panel: PanelData = { panelType: "cmatrix" };
+      const state: TerminalState = {
+        ...initialTerminalState,
+        lines: [{ id: 0, text: "a", variant: "default" }],
+        nextLineId: 1,
+        commandHistory: ["ls"],
+      };
+
+      const opened = terminalReducer(state, { type: "OPEN_PANEL", panel });
+      expect(opened.activePanel).toEqual(panel);
+      expect(opened.lines).toEqual(state.lines);
+      expect(opened.nextLineId).toBe(state.nextLineId);
+      expect(opened.commandHistory).toEqual(state.commandHistory);
+      expect(opened.pagerOpen).toEqual(state.pagerOpen);
+
+      const closed = terminalReducer(opened, { type: "CLOSE_PANEL" });
+      expect(closed.activePanel).toBeNull();
+      expect(closed.lines).toEqual(state.lines);
+      expect(closed.nextLineId).toBe(state.nextLineId);
+      expect(closed.commandHistory).toEqual(state.commandHistory);
+    });
+
+    it("replaces activePanel with the new panel on a second OPEN_PANEL dispatch (single-slot, never stacks)", () => {
+      const state: TerminalState = { ...initialTerminalState };
+      const openedCmatrix = terminalReducer(state, {
+        type: "OPEN_PANEL",
+        panel: { panelType: "cmatrix" },
+      });
+      const openedTetris = terminalReducer(openedCmatrix, {
+        type: "OPEN_PANEL",
+        panel: { panelType: "tetris" },
+      });
+      expect(openedTetris.activePanel).toEqual({ panelType: "tetris" });
     });
   });
 });
@@ -165,14 +205,9 @@ describe("commandResultToLines", () => {
     expect(commandResultToLines(result)).toEqual([]);
   });
 
-  it("returns a placeholder line for panel results", () => {
+  it("returns [] for panel results (handled upstream by useTerminal, not this function)", () => {
     const result: CommandResult = { kind: "panel", panelType: "cmatrix" };
-    expect(commandResultToLines(result)).toEqual([
-      {
-        text: "cmatrix: el panel interactivo llega en la Fase 6, todavia no hay nada que ver aqui",
-        variant: "default",
-      },
-    ]);
+    expect(commandResultToLines(result)).toEqual([]);
   });
 
   it("returns [] for pager results (handled upstream by useTerminal, not this function)", () => {
