@@ -14,6 +14,18 @@ export function usePanelKeys(handlers: PanelKeyHandlers, enabled: boolean): void
     if (!enabled) return;
 
     function onKeyDown(e: KeyboardEvent) {
+      // CR-01: on desktop, the panel and the terminal's TerminalInput coexist
+      // side by side (Terminal.tsx's split view), and nothing in this codebase
+      // calls stopPropagation() — so every keydown on the still-focused input
+      // also bubbles to this document-level listener. Without this guard,
+      // typing an ordinary "q" (e.g. `cat quotes.md`) into the terminal input
+      // gets intercepted here as the panel's close shortcut, both suppressing
+      // the character (preventDefault) and closing a panel the user never
+      // meant to touch. Bail out whenever the event's target is the terminal's
+      // own editable input so its keystrokes are never stolen.
+      const target = e.target as HTMLElement | null;
+      if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") return;
+
       const action = mapKeyToPanelAction(e.key);
       if (action === null) return;
       e.preventDefault();
