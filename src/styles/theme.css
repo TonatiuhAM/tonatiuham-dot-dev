@@ -11,6 +11,11 @@
   --color-red: #f7768e;
   --color-dim: #565f89;
   --font-mono: "JetBrains Mono", monospace;
+  /* Live keyboard-avoidance offset (D-08/D-09), written by
+     useKeyboardInset.ts's visualViewport listener. Declared here so the
+     property always has a value even before that hook's first write (e.g.
+     desktop, or a WebView without the visualViewport API). */
+  --keyboard-inset: 0px;
 }
 
 /* Self-hosted JetBrains Mono — font-display: block (not swap) prevents the
@@ -54,7 +59,13 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  padding: 0.5rem 1rem;
+  /* D-09: bottom padding grows by --keyboard-inset as the virtual keyboard
+     opens, so .terminal-output's flex-shrink pushes the whole stack
+     (output + prompt + chip bar) up together with zero JS positioning code
+     — sidesteps RESEARCH.md Pitfall 2's `position: fixed` iOS quirks
+     entirely. --keyboard-inset defaults to 0px (see :root), so this is a
+     no-op until useKeyboardInset.ts's first write. */
+  padding: 0.5rem 1rem calc(0.5rem + var(--keyboard-inset)) 1rem;
   box-sizing: border-box;
   overflow: hidden;
   white-space: pre;
@@ -175,6 +186,33 @@
   50% {
     opacity: 0;
   }
+}
+
+/* Mobile-only chip row (D-03..D-07). The isMobile && <ChipBar> gate in
+   Terminal.tsx is what actually keeps this off desktop (D-03) — no
+   @media-based hide rule here, so there's nothing to fight that gate. */
+.chip-bar {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+
+/* 44px floor is the accessibility touch-target exception from UI-SPEC's
+   Spacing Scale — overrides the 8pt padding math whenever the two
+   conflict (e.g. the single-glyph Tab/↑/↓ controls). */
+.chip-pill {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  background: var(--color-bg-secondary);
+  color: var(--color-cyan);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 body {

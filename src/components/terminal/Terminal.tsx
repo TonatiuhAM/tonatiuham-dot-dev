@@ -5,17 +5,23 @@ import "../../lib/terminal/commands/init";
 import { useEffect, useRef, useState } from "react";
 import { buildTree } from "../../lib/terminal/vfs/build-tree";
 import { VFS } from "../../lib/terminal/vfs/vfs";
+import ChipBar from "./ChipBar";
 import { useCommandHistory } from "./hooks/useCommandHistory";
+import { useIsMobile } from "./hooks/useIsMobile";
+import { useKeyboardInset } from "./hooks/useKeyboardInset";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useTerminal } from "./hooks/useTerminal";
 import Pager from "./Pager";
-import TerminalInput from "./TerminalInput";
+import TerminalInput, { type TerminalInputHandle } from "./TerminalInput";
 import TerminalOutput from "./TerminalOutput";
 import TerminalPrompt from "./TerminalPrompt";
 
 export default function Terminal() {
   const [vfs, setVfs] = useState<VFS | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inputActionsRef = useRef<TerminalInputHandle | null>(null);
+  const isMobile = useIsMobile();
+  useKeyboardInset();
 
   // Resolves buildTree()'s Promise<DirNode> into a live VFS instance.
   // import.meta.glob({ eager: true }) means this resolves within a
@@ -78,8 +84,10 @@ export default function Terminal() {
               inputRef={inputRef}
               vfs={vfs}
               onAmbiguousCompletion={terminal.appendCompletionCandidates}
+              actionsRef={inputActionsRef}
             />
           </TerminalPrompt>
+          {isMobile && <ChipBar onSubmit={terminal.submit} actionsRef={inputActionsRef} />}
         </>
       )}
     </div>
