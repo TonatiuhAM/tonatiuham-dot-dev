@@ -11,6 +11,11 @@
   --color-red: #f7768e;
   --color-dim: #565f89;
   --font-mono: "JetBrains Mono", monospace;
+  /* Live keyboard-avoidance offset (D-08/D-09), written by
+     useKeyboardInset.ts's visualViewport listener. Declared here so the
+     property always has a value even before that hook's first write (e.g.
+     desktop, or a WebView without the visualViewport API). */
+  --keyboard-inset: 0px;
 }
 
 /* Self-hosted JetBrains Mono — font-display: block (not swap) prevents the
@@ -54,7 +59,13 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  padding: 0.5rem 1rem;
+  /* D-09: bottom padding grows by --keyboard-inset as the virtual keyboard
+     opens, so .terminal-output's flex-shrink pushes the whole stack
+     (output + prompt + chip bar) up together with zero JS positioning code
+     — sidesteps RESEARCH.md Pitfall 2's `position: fixed` iOS quirks
+     entirely. --keyboard-inset defaults to 0px (see :root), so this is a
+     no-op until useKeyboardInset.ts's first write. */
+  padding: 0.5rem 1rem calc(0.5rem + var(--keyboard-inset)) 1rem;
   box-sizing: border-box;
   overflow: hidden;
   white-space: pre;
@@ -68,7 +79,18 @@
      overflow trap). */
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  /* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02) found the
+     fastfetch ASCII banner (~140ch wide, locked content — see
+     commands/core/fastfetch.ts) silently clipped at the viewport edge on
+     narrow phone screens instead of being scrollable. `.terminal`'s
+     `white-space: pre` never wraps that content, so this axis must be
+     explicitly scrollable — relying on the `overflow: auto` shorthand
+     wasn't enough to make the affordance discoverable/usable in practice.
+     -webkit-overflow-scrolling gives momentum/inertia scroll on iOS/Android
+     WebKit instead of the default janky stop-start touch drag. */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .terminal-prompt {
@@ -177,6 +199,33 @@
   }
 }
 
+/* Mobile-only chip row (D-03..D-07). The isMobile && <ChipBar> gate in
+   Terminal.tsx is what actually keeps this off desktop (D-03) — no
+   @media-based hide rule here, so there's nothing to fight that gate. */
+.chip-bar {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+
+/* 44px floor is the accessibility touch-target exception from UI-SPEC's
+   Spacing Scale — overrides the 8pt padding math whenever the two
+   conflict (e.g. the single-glyph Tab/↑/↓ controls). */
+.chip-pill {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  background: var(--color-bg-secondary);
+  color: var(--color-cyan);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
 body {
   /* Removes the browser's default 8px body margin — .terminal is sized to
      exactly 100dvh, so any leftover body margin would push the page a few
@@ -235,9 +284,13 @@ body {
 }
 
 /* Rendered-mode markdown element overrides (react-markdown output only).
-   Headers stay at Body size (16px) per UI-SPEC's locked override — never
-   scaled up — so the status bar's source-line-count estimate stays honest;
-   headers are differentiated by color + weight only. */
+   Headers stay at Body size (16px) on desktop per UI-SPEC's locked
+   override — so the status bar's source-line-count estimate stays honest;
+   headers are differentiated by color + weight only. Real-device mobile
+   UAT (Task 3 checkpoint, Plan 05-02) found this too small to read
+   comfortably on a phone; the project owner explicitly authorized a
+   mobile-only override of this lock (see the `@media (max-width: 768px)`
+   block below) — desktop is intentionally left unchanged here. */
 .pager-content--rendered h1 {
   color: var(--color-purple);
   font-weight: 700;
@@ -308,4 +361,142 @@ body {
 .pager-content--rendered p,
 .pager-content--rendered li {
   margin: 8px 0;
+}
+
+/* Mobile-only pager close button (Task 3 checkpoint follow-up, Plan 05-02).
+   On mobile there is no keyboard to press q/Esc from (no text input is
+   focused inside the pager to summon one), so a mobile user opening
+   `about`/`projects`/`cv` was previously stuck with no way to close it —
+   a genuine spec gap (diseno-general.md's Pager section requires a visible
+   close button on mobile) that Phase 4 never implemented. Reuses the exact
+   same cyan/44px touch-target convention 05-UI-SPEC.md already establishes
+   for the mobile panel's close button (Plan 05-04), applied here to the
+   pager instead. `position: fixed` (not `absolute`) because `.pager` has
+   no `position: relative` ancestor need — it already spans the full
+   viewport, so fixed-to-viewport and fixed-to-.pager are equivalent here. */
+.pager-close-button {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  background: var(--color-bg-secondary);
+  color: var(--color-cyan);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  /* Round 2 mobile UAT (Task 3 checkpoint): the mobile override below bumps
+     min-height/min-width past the base padding's footprint — box-sizing
+     ensures padding is absorbed into that fixed size on both breakpoints
+     instead of inflating the rendered box beyond it. */
+  box-sizing: border-box;
+}
+
+/* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02): base terminal
+   text and pager text read as too small on an actual phone screen. The
+   project owner explicitly authorized overriding the previously-locked
+   16px/14px sizes for mobile only — desktop (everything outside this
+   query) is completely unchanged.
+
+   Round 2 (second human-verify pass): round 1's bump (16->18px etc.) was
+   reported as too subtle to notice on a real device ("sigue siendo el
+   mismo, se ve igual de pequeño") — these values go further, per explicit
+   px targets from the round-2 UAT feedback rather than another incremental
+   guess.
+
+   Round 4 (fourth human-verify pass): the tester discovered they had been
+   testing rounds 1-3 in Chrome's "Desktop site" mode the whole time — once
+   viewing the actual mobile-rendered page, round 2's 20px/18px values read
+   as "muy muy grande" (way too big). This is a testing-artifact correction,
+   not a bug in the round-2 fix itself: dial the sizes back down moderately
+   now that they're being judged against a real mobile render. */
+@media (max-width: 768px) {
+  body {
+    font-size: 17px;
+  }
+
+  .chip-pill {
+    font-size: 17px;
+    /* Back down to the standard 44px touch-target floor (base rule above)
+       — round 2's extra 48px room was only needed to fit the larger 20px
+       label text, which round 4 reverses. */
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .pager-status-bar {
+    font-size: 15px;
+  }
+
+  .pager-content--rendered h1,
+  .pager-content--rendered h2,
+  .pager-content--rendered h3 {
+    font-size: 17px;
+  }
+
+  /* Round 2 fix: the fastfetch ASCII banner was, at the time, up to 137
+     monospace characters wide (77-char art row + 2-char gap + up to 58-char
+     info line — see commands/core/fastfetch.ts's composeSideBySide) — far
+     wider than any phone screen at a readable font-size. The user explicitly
+     does not want to scroll to see it. Rather than force horizontal
+     scrolling for what is decorative/informational content, scale it down
+     as a single unit using viewport-width units so the widest row always
+     fits ~92vw exactly, regardless of device width — while everything
+     FUNCTIONAL (prompt, chips, real command output, pager) keeps the full
+     readable size bump above. Character-width ratio (~0.6em per monospace
+     char) is empirical for JetBrains Mono; if fastfetch.ts's ART_LINES
+     content ever changes, recompute: font-size-vw = (92 / maxRowChars) / 0.6.
+     .terminal-output's overflow-x: auto (see above) stays in place as a
+     safety net in case this vw estimate isn't perfectly tuned on some
+     device — not removed.
+
+     Round 4 update: on mobile, fastfetch.ts now tags ONLY the ART_LINES rows
+     (max 77 chars, not the full 137-char composed row) with this "banner"
+     variant — the info lines move to their own "banner-info" block below
+     (see .line-banner-info) instead of riding along on the same row at this
+     tiny scale. This rule's values are left untouched per explicit human
+     sign-off; only this comment is updated to describe current behavior. */
+  .line-banner {
+    font-size: clamp(7px, 1.12vw, 11px);
+    line-height: 1.15;
+  }
+
+  /* Round 4 fix: the human tester liked the compact ASCII art staying
+     tiny (.line-banner above) but wanted the info block (OS/Host/Shell/
+     etc.) readable at normal size instead of squeezed beside the art —
+     fastfetch.ts now emits these as separate "banner-info" entries,
+     stacked below the art block on mobile only (see fastfetch.ts's
+     ctx.isMobile branch; this variant is never produced on desktop, so it
+     never needs a non-mobile counterpart rule). Overrides .terminal's
+     white-space: pre (which would otherwise force these plain sentences to
+     overflow instead of wrap) — these are natural prose lines, not
+     fixed-column art, so wrapping is correct and is what guarantees this
+     content never needs horizontal scroll ("es un simulador de terminal").
+     Font-size intentionally NOT set here: it inherits the mobile body size
+     from this same media query, so tuning that value later keeps this in
+     sync automatically. */
+  .line-banner-info {
+    white-space: normal;
+  }
+
+  /* Round 2 fix: round 1's close button existed but was reported as
+     "demasiado pequeño para poder usarse" (too small to comfortably use).
+     Circular shape + shadow give it clear tappable affordance (the round-1
+     version was a plain rectangle, easy to miss against the dark theme);
+     flex centering keeps the glyph centered regardless of the now-circular
+     box's exact rendered width. Scoped to this media query even though the
+     button already only renders on mobile via Pager.tsx's isMobile gate —
+     keeps all mobile-only overrides for this button in one place. */
+  .pager-close-button {
+    min-height: 56px;
+    min-width: 56px;
+    font-size: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
 }
