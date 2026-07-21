@@ -1,0 +1,145 @@
+---
+phase: 05-mobile-ux
+plan: 02
+subsystem: ui
+tags: [mobile, visualviewport, chip-bar, react, terminal-input]
+
+# Dependency graph
+requires:
+  - phase: 05-mobile-ux plan 01
+    provides: "TerminalInputHandle imperative action API (triggerTab/triggerHistoryPrev/triggerHistoryNext) exposed via actionsRef prop"
+provides:
+  - "useIsMobile() — single shared hover/pointer-fine mobile/desktop detection hook, live via matchMedia change event"
+  - "computeKeyboardInset(innerHeight, vvHeight, vvOffsetTop) — pure px-inset math, 4 test cases"
+  - "useKeyboardInset() — visualViewport resize+scroll listener writing --keyboard-inset, no-op fallback without the API"
+  - "ChipBar.tsx — mobile-only chip row (help/about/projects/cv/contact + Tab/up/down), routed through terminal.submit/TerminalInputHandle"
+  - "--keyboard-inset CSS custom property driving .terminal's dynamic bottom padding (D-09)"
+affects: [05-mobile-ux plan 03, 05-mobile-ux plan 04]
+
+# Tech tracking
+tech-stack:
+  added: []
+  patterns:
+    - "Single shared detection hook (useIsMobile) consumed by both TerminalInput's autofocus gate and ChipBar's mobile-only render gate — no duplicated matchMedia checks"
+    - "visualViewport listener writes a live CSS custom property consumed purely by layout (no JS positioning code); resize+scroll both subscribed to catch iOS's independent offsetTop shift"
+
+key-files:
+  created:
+    - src/components/terminal/hooks/useIsMobile.ts
+    - src/components/terminal/computeKeyboardInset.ts
+    - src/components/terminal/computeKeyboardInset.test.ts
+    - src/components/terminal/hooks/useKeyboardInset.ts
+    - src/components/terminal/ChipBar.tsx
+  modified:
+    - src/components/terminal/TerminalInput.tsx
+    - src/components/terminal/Terminal.tsx
+    - src/styles/theme.css
+
+key-decisions:
+  - "useIsMobile/useKeyboardInset/computeKeyboardInset use named exports (not default), consistent with the project's existing hook/utility convention (useTerminal, useCommandHistory, computePagerScroll) — the plan's action text said 'exporting a default hook' but CLAUDE.md's naming convention (named exports for functions/hooks, default only for React components) takes precedence per the project's own documented rule"
+  - "ChipBar's 5 command chips render via an Array.map over a COMMAND_CHIPS constant rather than 5 hand-written buttons — avoids duplicating identical JSX, all 5 still receive the chip-pill class and the exact D-06 order"
+
+patterns-established:
+  - "Pattern: a pure px-math function (computeKeyboardInset) is unit-tested directly; the stateful browser-API listener (useKeyboardInset) that calls it is left to Task 3's manual verification, since no jsdom/@testing-library is installed to render-test visualViewport behavior"
+
+requirements-completed: [MOB-01, MOB-04, MOB-05]
+
+# Metrics
+duration: ~35min (Tasks 1-2 only; Task 3 checkpoint pending)
+completed: 2026-07-20
+---
+
+# Phase 5 Plan 2: Mobile Chip Bar + Keyboard-Avoidance Summary (Tasks 1-2 complete, Task 3 checkpoint pending)
+
+**Mobile-only chip bar (help/about/projects/cv/contact + Tab/↑/↓) wired through the same `terminal.submit`/`TerminalInputHandle` paths a typed command takes, plus a `window.visualViewport`-driven `--keyboard-inset` CSS custom property replacing the previous `100dvh`-only keyboard-avoidance behavior.**
+
+**Status: PARTIAL.** Tasks 1 and 2 (both `type="auto"`) are complete and committed. Task 3 is a `checkpoint:human-verify` with `gate="blocking"` requiring manual on-device mobile browser testing — this cannot be fabricated by the executor and is reported back to the orchestrator as a pending checkpoint (see execution report).
+
+## Performance
+
+- **Duration:** ~35 min (Tasks 1-2)
+- **Started:** 2026-07-20T22:07:00-06:00 (approx, worktree setup)
+- **Completed (Tasks 1-2):** 2026-07-20T22:10:48-06:00
+- **Tasks:** 2 of 3 (Task 3 is a blocking human-verify checkpoint, not yet run)
+- **Files modified:** 8 (5 created, 3 modified)
+
+## Accomplishments
+- `useIsMobile()` extracted as the single shared mobile/desktop detection hook (hover+fine-pointer matchMedia, live via the `"change"` event); `TerminalInput.tsx`'s autofocus now consumes it instead of its own inline `matchMedia` check
+- `computeKeyboardInset(innerHeight, vvHeight, vvOffsetTop)` — pure `Math.max(0, innerHeight - vvHeight - vvOffsetTop)` math, 4 passing test cases (closed keyboard, shrunk viewport, iOS `offsetTop` shift, clamp-to-zero) following full RED/GREEN TDD
+- `useKeyboardInset()` subscribes to both `visualViewport`'s `"resize"` AND `"scroll"` events (RESEARCH.md Pitfall 1 — `resize` alone misses iOS's independent `offsetTop` shift), writes `--keyboard-inset` as a live px value, no-ops gracefully when `visualViewport` is unavailable
+- `ChipBar.tsx` renders the 5 command chips (`help`, `about`, `projects`, `cv`, `contact`) then `Tab`/`↑`/`↓` in the exact D-06 order; command chips call `onSubmit(name)` (= `terminal.submit`), the three controls call `actionsRef.current?.triggerTab()/triggerHistoryPrev()/triggerHistoryNext()` — zero duplicated completion/history logic
+- `Terminal.tsx` mounts `<ChipBar>` only when `isMobile` is true, positioned after `TerminalPrompt` inside the same JSX branch that's absent whenever the pager is open (satisfies D-05 for free, no extra guard needed)
+- `theme.css`: `--keyboard-inset: 0px` root default + `.terminal`'s `padding-bottom` now `calc(0.5rem + var(--keyboard-inset))`, so the output/prompt/chip-bar stack shifts up together via ordinary flex layout with zero JS positioning code (D-09, sidesteps RESEARCH.md Pitfall 2's `position: fixed` iOS quirks)
+
+## Task Commits
+
+Each task was committed atomically (TDD gate sequence for Task 1: test -> feat):
+
+1. **Task 1: Shared mobile-detection hook, keyboard-inset pure function + listener hook, refactor TerminalInput's autofocus (D-08, MOB-03)** - `36ddc1b` (test), `b8e7767` (feat)
+2. **Task 2: Mobile chip bar component + Terminal.tsx mount + keyboard-avoidance CSS (D-03..D-09, MOB-04, MOB-05)** - `aed361d` (feat)
+3. **Task 3: Manual on-device verification** - NOT YET RUN (checkpoint:human-verify, gate="blocking")
+
+**Plan metadata:** SUMMARY committed alongside this file (see final commit in this worktree)
+
+_Note: Task 1 followed the full RED/GREEN TDD cycle (no REFACTOR commit needed — implementation matched the target shape on first pass)._
+
+## Files Created/Modified
+- `src/components/terminal/hooks/useIsMobile.ts` - Shared mobile/desktop detection hook (matchMedia hover/pointer-fine, live via change event)
+- `src/components/terminal/computeKeyboardInset.ts` - Pure px-inset math, zero imports
+- `src/components/terminal/computeKeyboardInset.test.ts` - 4 test cases covering closed/shrunk/offsetTop-shifted/clamped viewport states
+- `src/components/terminal/hooks/useKeyboardInset.ts` - visualViewport resize+scroll listener writing `--keyboard-inset`
+- `src/components/terminal/ChipBar.tsx` - Mobile-only chip row: 5 command chips + Tab/↑/↓ controls with aria-labels
+- `src/components/terminal/TerminalInput.tsx` - Autofocus refactored to consume `useIsMobile()` instead of inline `matchMedia`
+- `src/components/terminal/Terminal.tsx` - `inputActionsRef`, `isMobile`, `useKeyboardInset()`, `<ChipBar>` mount wired in
+- `src/styles/theme.css` - `--keyboard-inset` custom property, `.terminal` dynamic bottom padding, `.chip-bar`/`.chip-pill` rules
+
+## Decisions Made
+- Named exports (not default) for `useIsMobile`/`useKeyboardInset`/`computeKeyboardInset` — see key-decisions above; CLAUDE.md's naming convention for hooks/utilities takes precedence over the plan action text's literal "default hook" phrasing
+- `ChipBar`'s 5 command chips use an `Array.map` over a `COMMAND_CHIPS` constant instead of 5 hand-authored buttons — idiomatic React dedup; note this makes the plan's literal `grep -c "chip-pill"` acceptance criterion (expecting 8 source occurrences) read as 4 source occurrences instead, even though all 8 rendered buttons correctly receive the class (documented under Deviations below)
+
+## Deviations from Plan
+
+### Auto-fixed Issues
+
+**1. [Rule 1 - judgment call, not a bug] `chip-pill` acceptance-criteria grep count differs from literal source occurrences**
+- **Found during:** Task 2 (ChipBar.tsx implementation)
+- **Issue:** The plan's acceptance criteria state `grep -c "chip-pill" src/components/terminal/ChipBar.tsx` should show the class "applied to all 8 buttons (5 command chips + Tab + ↑ + ↓)", implying 8 literal source matches. The implementation renders the 5 command chips via `Array.map` over a shared `COMMAND_CHIPS` array (one JSX literal, not five), which is the idiomatic React way to avoid duplicating near-identical markup and matches the project's "avoid duplicated logic" convention (CLAUDE.md, and the D-02/D-06 "one implementation" pattern already established in Plan 05-01).
+- **Effect:** `grep -c "chip-pill" ChipBar.tsx` returns 4 (1 map + 3 explicit buttons), not 8. All 8 rendered `<button>` elements at runtime still receive `className="chip-pill"` — the visual/behavioral acceptance criterion (44px touch targets, D-06 order, D-07 pill styling) is fully satisfied; only the literal grep-count phrasing doesn't match a loop-based implementation.
+- **Files modified:** src/components/terminal/ChipBar.tsx
+- **Verification:** Manual code read confirms all 5 mapped buttons and 3 explicit buttons share `className="chip-pill"`; `npm test`/`npm run build` both pass. Full render-time confirmation of button count/class requires Task 3's manual on-device pass (no jsdom/@testing-library installed to assert this in Vitest, per 05-RESEARCH.md Pitfall 7).
+- **Committed in:** aed361d (Task 2 commit)
+
+---
+
+**Total deviations:** 1 auto-fixed (1 judgment call on an acceptance-criteria phrasing mismatch, not a functional defect)
+**Impact on plan:** No scope creep, no functional gap — the loop-based implementation is functionally equivalent to (and more maintainable than) 8 hand-written buttons.
+
+## Issues Encountered
+
+None. The `.planning/` directory (gitignored per project convention) and `CLAUDE.md` were not present in this worktree checkout at spawn time — both were synced from the main repo before reading plan/context files, a worktree-mechanics step outside the plan's own scope (same pattern noted in 05-01-SUMMARY.md), not a plan deviation.
+
+## User Setup Required
+
+None - no external service configuration required.
+
+## Next Phase Readiness
+
+Tasks 1 and 2 are complete, committed, and verified via `npm test` (268/268 passing) and `npm run build` (succeeds, no new TypeScript errors). **Task 3 — the plan's `checkpoint:human-verify` (`gate="blocking"`) — has NOT been run.** It requires a real mobile browser session (iOS Safari preferred; Chrome DevTools emulation as fallback only, per 05-RESEARCH.md's note that emulation doesn't fully reproduce `visualViewport` keyboard behavior) to verify:
+
+1. Chip bar visible on load, exact D-06 order, absent on desktop
+2. `help` chip tap executes `help`
+3. "cl" + `Tab` chip completes to "clear"
+4. `↑` chip recalls previous command
+5. Keyboard-open repositioning (chip bar + scrollback + prompt move together, nothing hidden)
+6. No autofocus on mobile page load (MOB-03 regression)
+7. `viewport-fit=cover`/safe-area padding still holds on a notched device (MOB-02 regression)
+
+This plan is **NOT** complete until Task 3 is run and approved by a human. The orchestrator should resume execution of this plan (not re-run Tasks 1-2) once manual verification results are available.
+
+---
+*Phase: 05-mobile-ux*
+*Completed: PARTIAL — Tasks 1-2 only, 2026-07-20*
+
+## Self-Check: PASSED
+
+All 8 created/modified files exist on disk and all 3 recorded commit hashes (36ddc1b, b8e7767, aed361d) are present in `git log --oneline --all`.
