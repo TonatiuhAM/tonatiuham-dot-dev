@@ -52,6 +52,17 @@ export const fastfetch: Command = {
   name: "fastfetch",
   description: "Print a short system-info banner",
   execute(_args, _stdin, _ctx) {
-    return { kind: "text", content: composeSideBySide(ART_LINES, INFO_LINES).join("\n") };
+    const rows = composeSideBySide(ART_LINES, INFO_LINES);
+    return {
+      kind: "text",
+      // content stays the plain joined string so stdin-piping (e.g. through
+      // grep/wc) keeps working unchanged — entries is the structured form
+      // the renderer actually consumes (see ls.ts for the same pattern).
+      content: rows.join("\n"),
+      // "banner" variant lets theme.css scale this block down as a unit on
+      // mobile (Task 3 checkpoint round 2, Plan 05-02) without touching any
+      // other command's output styling.
+      entries: rows.map((text) => ({ text, variant: "banner" as const })),
+    };
   },
 };

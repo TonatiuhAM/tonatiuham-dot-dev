@@ -74,6 +74,24 @@ describe("fastfetch", () => {
     });
     expect(new Set(infoStartColumns).size).toBe(1);
   });
+
+  // Task 3 checkpoint round 2 (Plan 05-02): the mobile banner-fit fix scales
+  // .line-banner down via CSS, which only works if every composed row is
+  // tagged with the "banner" variant — mirrors ls.ts's own entries pattern.
+  it("returns entries with the 'banner' variant on every row, matching content line-for-line", () => {
+    const ctx = makeTestContext();
+    const result = fastfetch.execute([], "", ctx);
+    expect(result.kind).toBe("text");
+    const { content, entries } = result as {
+      kind: "text";
+      content: string;
+      entries?: { text: string; variant: string }[];
+    };
+    expect(entries).toBeDefined();
+    const contentLines = content.split("\n");
+    expect(entries?.map((e) => e.text)).toEqual(contentLines);
+    expect(entries?.every((e) => e.variant === "banner")).toBe(true);
+  });
 });
 
 describe("composeSideBySide", () => {

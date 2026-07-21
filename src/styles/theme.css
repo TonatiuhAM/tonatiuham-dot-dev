@@ -387,29 +387,84 @@ body {
   border: none;
   font-family: var(--font-mono);
   font-size: 16px;
+  /* Round 2 mobile UAT (Task 3 checkpoint): the mobile override below bumps
+     min-height/min-width past the base padding's footprint — box-sizing
+     ensures padding is absorbed into that fixed size on both breakpoints
+     instead of inflating the rendered box beyond it. */
+  box-sizing: border-box;
 }
 
 /* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02): base terminal
    text and pager text read as too small on an actual phone screen. The
    project owner explicitly authorized overriding the previously-locked
    16px/14px sizes for mobile only — desktop (everything outside this
-   query) is completely unchanged. */
+   query) is completely unchanged.
+
+   Round 2 (second human-verify pass): round 1's bump (16->18px etc.) was
+   reported as too subtle to notice on a real device ("sigue siendo el
+   mismo, se ve igual de pequeño") — these values go further, per explicit
+   px targets from the round-2 UAT feedback rather than another incremental
+   guess. */
 @media (max-width: 768px) {
   body {
-    font-size: 18px;
+    font-size: 20px;
   }
 
   .chip-pill {
-    font-size: 18px;
+    font-size: 20px;
+    /* Still comfortably clears the 44px accessibility floor (base rule
+       above) — just roomier now that the label text inside is bigger. */
+    min-height: 48px;
+    min-width: 48px;
   }
 
   .pager-status-bar {
-    font-size: 16px;
+    font-size: 18px;
   }
 
   .pager-content--rendered h1,
   .pager-content--rendered h2,
   .pager-content--rendered h3 {
-    font-size: 18px;
+    font-size: 20px;
+  }
+
+  /* Round 2 fix: the fastfetch ASCII banner is up to 137 monospace
+     characters wide (77-char art row + 2-char gap + up to 58-char info
+     line — see commands/core/fastfetch.ts's composeSideBySide) — far wider
+     than any phone screen at a readable font-size. The user explicitly does
+     not want to scroll to see it. Rather than force horizontal scrolling
+     for what is decorative/informational content, scale it down as a
+     single unit using viewport-width units so the widest row always fits
+     ~92vw exactly, regardless of device width — while everything
+     FUNCTIONAL (prompt, chips, real command output, pager) keeps the full
+     readable size bump above. Character-width ratio (~0.6em per monospace
+     char) is empirical for JetBrains Mono; if fastfetch.ts's
+     ART_LINES/INFO_LINES content ever changes, recompute:
+     font-size-vw = (92 / maxRowChars) / 0.6.
+     .terminal-output's overflow-x: auto (see above) stays in place as a
+     safety net in case this vw estimate isn't perfectly tuned on some
+     device — not removed. */
+  .line-banner {
+    font-size: clamp(7px, 1.12vw, 11px);
+    line-height: 1.15;
+  }
+
+  /* Round 2 fix: round 1's close button existed but was reported as
+     "demasiado pequeño para poder usarse" (too small to comfortably use).
+     Circular shape + shadow give it clear tappable affordance (the round-1
+     version was a plain rectangle, easy to miss against the dark theme);
+     flex centering keeps the glyph centered regardless of the now-circular
+     box's exact rendered width. Scoped to this media query even though the
+     button already only renders on mobile via Pager.tsx's isMobile gate —
+     keeps all mobile-only overrides for this button in one place. */
+  .pager-close-button {
+    min-height: 56px;
+    min-width: 56px;
+    font-size: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   }
 }
