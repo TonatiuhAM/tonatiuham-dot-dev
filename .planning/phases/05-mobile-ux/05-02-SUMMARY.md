@@ -34,7 +34,10 @@ key-files:
     - src/components/terminal/TerminalInput.tsx
     - src/components/terminal/Terminal.tsx
     - src/styles/theme.css
-    - src/components/terminal/Pager.tsx  # added post-checkpoint (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
+    - src/components/terminal/Pager.tsx  # added post-checkpoint round 1 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
+    - src/lib/terminal/commands/types.ts  # added post-checkpoint round 2 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
+    - src/lib/terminal/commands/core/fastfetch.ts  # added post-checkpoint round 2 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
+    - src/lib/terminal/commands/core/fastfetch.test.ts  # added post-checkpoint round 2 (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
 
 key-decisions:
   - "useIsMobile/useKeyboardInset/computeKeyboardInset use named exports (not default), consistent with the project's existing hook/utility convention (useTerminal, useCommandHistory, computePagerScroll) — the plan's action text said 'exporting a default hook' but CLAUDE.md's naming convention (named exports for functions/hooks, default only for React components) takes precedence per the project's own documented rule"
@@ -176,3 +179,41 @@ This plan is **NOT** complete until Task 3 is run and approved by a human. The o
 ## Self-Check: PASSED
 
 All 8 created/modified files exist on disk and all 3 recorded commit hashes (36ddc1b, b8e7767, aed361d) are present in `git log --oneline --all`.
+
+---
+
+### Human-verify-driven fixes (Task 3 checkpoint, round 2 — 2026-07-20)
+
+The human tester re-tested round 1's fixes (commit `42cda91`) on the same real Android phone and reported all three as PARTIALLY right but insufficient. This round applied more decisive, unambiguous changes using precise values specified directly by the tester, rather than another incremental guess. Commit: `2a3774b` (fix), plus this SUMMARY update.
+
+**Still-insufficient from round 1:**
+- Horizontal scroll technically worked, but the user does not want to scroll at all — they want the banner to visually adapt/fit the phone screen.
+- The font bump (16→18px) was too subtle to notice ("sigue siendo el mismo, se ve igual de pequeño" — looks the same, still small).
+- The pager close button existed but was "demasiado pequeño para poder usarse" (too small to comfortably use).
+- Explicitly reconfirmed: all of this is mobile-only; desktop sizing must remain completely untouched.
+
+**5. [Rule 2 - missing critical functionality, cross-file mechanism] Banner required horizontal scroll instead of fitting the mobile viewport**
+- **Found during:** Task 3 human-verify round 2, real Android Chrome device
+- **Issue:** `fastfetch`'s composed rows are up to 137 monospace characters wide (77-char `ART_LINES` row + 2-char gap + up to 58-char `INFO_LINES` row) — far wider than any phone screen at a readable font-size. Round 1's `overflow-x: auto` fix made this technically scrollable but the user explicitly does not want to scroll at all.
+- **Fix (new cross-file mechanism, not CSS-only):** Added a new `"banner"` value to the `LineVariant` union in `src/lib/terminal/commands/types.ts`. `fastfetch.ts`'s `execute()` now also returns an `entries` array (mirroring `ls.ts`'s existing `entries` pattern), tagging every composed row with `variant: "banner"` — `content` is left unchanged as the plain joined string so stdin-piping through `grep`/`wc` keeps working. `OutputLine.tsx` needed no change: it already derives `className={\`line-${line.variant}\`}\`, so `variant: "banner"` automatically produces `.line-banner`. In `theme.css`'s `@media (max-width: 768px)` block, `.line-banner` scales the block down as a unit via `font-size: clamp(7px, 1.12vw, 11px)` (empirically tuned so the widest row fits ~92vw on any phone width) — the ASCII art/info strings themselves are untouched (still byte-for-byte locked per `Especificaciones/diseno-general.md`). Round 1's `overflow-x: auto` safety net on `.terminal-output` was deliberately left in place in case the vw estimate isn't perfectly tuned on some device.
+- **Files modified beyond this plan's original `files_modified` list:** `src/lib/terminal/commands/types.ts` (new), `src/lib/terminal/commands/core/fastfetch.ts` (new), `src/lib/terminal/commands/core/fastfetch.test.ts` (new) — none of these were in Plan 05-02's original scope; this is the **second** cross-file deviation driven by the same Task 3 human-verify checkpoint (the first being `Pager.tsx` in round 1). `src/styles/theme.css` was already in scope.
+- **Tests:** Added a new assertion in `fastfetch.test.ts` confirming `entries` is present, line-for-line matches `content.split("\n")`, and every entry carries `variant: "banner"`.
+- **Commit:** `2a3774b`
+
+**6. [Rule 4 - user-approved, precise values from round 1's under-shoot] Font bump too subtle to notice**
+- **Found during:** Task 3 human-verify round 2, real Android Chrome device
+- **Issue:** Round 1's 16→18px (`body`, `.chip-pill`) and 14→16px (`.pager-status-bar`)/16→18px (rendered headings) bumps were reported as imperceptible on the real device.
+- **Fix:** Replaced the round 1 mobile-media-query values with larger, decisive ones supplied directly by the tester: `body` 16px→20px, `.chip-pill` 16px→20px (with `.chip-pill`'s `min-height`/`min-width` also bumped 44px→48px to match the larger label text, still clearing the 44px accessibility floor), `.pager-status-bar` 14px→18px, `.pager-content--rendered h1/h2/h3` 16px→20px. All changes remain scoped inside the existing `@media (max-width: 768px)` block — nothing outside it was touched, so desktop is unaffected.
+- **Files modified:** `src/styles/theme.css`
+- **Commit:** `2a3774b`
+
+**7. [Rule 1 - bug, insufficient visual affordance] Pager close button too small to comfortably tap**
+- **Found during:** Task 3 human-verify round 2, real Android Chrome device
+- **Issue:** Round 1's close button met the 44px accessibility floor but visually read as a plain rectangle, easy to miss against the dark theme, and was reported as too small to use comfortably.
+- **Fix:** Redesigned the mobile `.pager-close-button` override (still scoped inside `@media (max-width: 768px)`, same `isMobile &&` JS gate in `Pager.tsx` unchanged) to `min-height`/`min-width: 56px`, `font-size: 28px`, `border-radius: 50%` (circular), `box-shadow: 0 2px 8px rgba(0,0,0,0.4)`, and `display: flex; align-items: center; justify-content: center;` to keep the "✕" glyph centered regardless of the button's now-circular rendered width. Also added `box-sizing: border-box` to the base (non-media-query) `.pager-close-button` rule so padding is absorbed into the fixed size on both breakpoints instead of inflating the box.
+- **Files modified:** `src/styles/theme.css`
+- **Commit:** `2a3774b`
+
+**Verification for all three (5-7):** `npm test` — 269/269 passing (up from 268; one new fastfetch assertion), no regressions. `npm run build` — succeeds, no new TypeScript errors. As with round 1, no `Pager.test.tsx`/render test exists for the visual CSS changes (no jsdom/@testing-library installed per 05-RESEARCH.md Pitfall 7) — this remains a manual-verification-only change pending a third human-verify pass on a real device.
+
+**Task 3 checkpoint is still open.** This round of fixes has NOT itself been verified on a real device — the executor cannot test on a physical phone. The orchestrator should route this back to the human tester for a third re-verification pass before Task 3/this plan can be marked complete.
