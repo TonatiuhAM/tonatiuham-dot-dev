@@ -6,7 +6,9 @@
 // composeSideBySide below — none of the locked strings themselves change.
 import type { Command } from "../types";
 
-const ART_LINES = [
+// Exported so fastfetch.test.ts can assert the mobile-branch `entries`
+// output against these exact locked strings, instead of duplicating them.
+export const ART_LINES = [
   `      ███      ▄██████▄  ███▄▄▄▄      ▄████████       ▄██████▄     ▄████████ `,
   `  ▀█████████▄ ███    ███ ███▀▀▀██▄   ███    ███      ███    ███   ███    ███ `,
   `     ▀███▀▀██ ███    ███ ███   ███   ███    ███      ███    ███   ███    █▀  `,
@@ -17,7 +19,7 @@ const ART_LINES = [
   `     ▄████▀    ▀██████▀   ▀█   █▀    ███    █▀        ▀██████▀   ▄████████▀  `,
 ];
 
-const INFO_LINES = [
+export const INFO_LINES = [
   `OS: Tonatiuh Aguilar`,
   `Host: tonatiuham.dev`,
   `Shell: zsh`,
@@ -51,18 +53,37 @@ export function composeSideBySide(art: readonly string[], info: readonly string[
 export const fastfetch: Command = {
   name: "fastfetch",
   description: "Print a short system-info banner",
-  execute(_args, _stdin, _ctx) {
-    const rows = composeSideBySide(ART_LINES, INFO_LINES);
+  execute(_args, _stdin, ctx) {
+    // content stays the plain joined string so stdin-piping (e.g. through
+    // grep/wc) keeps working unchanged, regardless of device — entries is
+    // the structured form the renderer actually consumes (see ls.ts for the
+    // same pattern), and is the only thing that differs by device.
+    const desktopRows = composeSideBySide(ART_LINES, INFO_LINES);
+    if (ctx.isMobile === true) {
+      // Task 3 checkpoint round 4 (Plan 05-02): the human tester confirmed
+      // the compact side-by-side art+info block (round 2's .line-banner
+      // scaling) is liked, but wants the info block readable at normal
+      // size — squeezed beside the tiny-scaled art it's unreadable. Stack
+      // the info lines below the art instead, at their own "banner-info"
+      // variant so theme.css can render them at the normal mobile body
+      // size with natural wrapping (no horizontal scroll, ever — this is a
+      // terminal simulator, not a real one). ART_LINES/INFO_LINES/
+      // composeSideBySide stay byte-for-byte locked; only how their output
+      // maps to `entries` differs here.
+      const entries = [
+        ...ART_LINES.map((text) => ({ text, variant: "banner" as const })),
+        { text: "", variant: "default" as const },
+        ...INFO_LINES.map((text) => ({ text, variant: "banner-info" as const })),
+      ];
+      return { kind: "text", content: desktopRows.join("\n"), entries };
+    }
     return {
       kind: "text",
-      // content stays the plain joined string so stdin-piping (e.g. through
-      // grep/wc) keeps working unchanged — entries is the structured form
-      // the renderer actually consumes (see ls.ts for the same pattern).
-      content: rows.join("\n"),
+      content: desktopRows.join("\n"),
       // "banner" variant lets theme.css scale this block down as a unit on
       // mobile (Task 3 checkpoint round 2, Plan 05-02) without touching any
       // other command's output styling.
-      entries: rows.map((text) => ({ text, variant: "banner" as const })),
+      entries: desktopRows.map((text) => ({ text, variant: "banner" as const })),
     };
   },
 };

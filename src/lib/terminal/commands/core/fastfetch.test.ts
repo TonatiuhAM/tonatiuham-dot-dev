@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeTestVFS } from "../../vfs/test-helpers";
-import { composeSideBySide, fastfetch } from "./fastfetch";
+import { composeSideBySide, fastfetch, ART_LINES, INFO_LINES } from "./fastfetch";
 import type { TerminalContext } from "../types";
 
 function makeTestContext(): TerminalContext {
@@ -91,6 +91,43 @@ describe("fastfetch", () => {
     const contentLines = content.split("\n");
     expect(entries?.map((e) => e.text)).toEqual(contentLines);
     expect(entries?.every((e) => e.variant === "banner")).toBe(true);
+  });
+
+  // Task 3 checkpoint round 4 (Plan 05-02): on mobile, the info block moves
+  // below the compact art block instead of being squeezed beside it.
+  describe("mobile branch (ctx.isMobile === true)", () => {
+    it("tags every ART_LINES row as 'banner', followed by a blank 'default' row, followed by every INFO_LINES row as 'banner-info'", () => {
+      const ctx = { ...makeTestContext(), isMobile: true };
+      const result = fastfetch.execute([], "", ctx);
+      expect(result.kind).toBe("text");
+      const { entries } = result as {
+        kind: "text";
+        entries?: { text: string; variant: string }[];
+      };
+      expect(entries).toBeDefined();
+      const artEntries = entries!.slice(0, ART_LINES.length);
+      expect(artEntries.every((e) => e.variant === "banner")).toBe(true);
+      expect(artEntries.map((e) => e.text)).toEqual(ART_LINES);
+
+      const blankEntry = entries![ART_LINES.length];
+      expect(blankEntry).toEqual({ text: "", variant: "default" });
+
+      const infoEntries = entries!.slice(ART_LINES.length + 1);
+      expect(infoEntries.every((e) => e.variant === "banner-info")).toBe(true);
+      // Exactly the raw INFO_LINES strings — no art-column padding mixed in,
+      // unlike the desktop side-by-side rows.
+      expect(infoEntries.map((e) => e.text)).toEqual(INFO_LINES);
+    });
+
+    it("keeps `content` identical to the desktop side-by-side string", () => {
+      const desktopCtx = makeTestContext();
+      const mobileCtx = { ...makeTestContext(), isMobile: true };
+      const desktopResult = fastfetch.execute([], "", desktopCtx);
+      const mobileResult = fastfetch.execute([], "", mobileCtx);
+      const desktopContent = (desktopResult as { kind: "text"; content: string }).content;
+      const mobileContent = (mobileResult as { kind: "text"; content: string }).content;
+      expect(mobileContent).toBe(desktopContent);
+    });
   });
 });
 
