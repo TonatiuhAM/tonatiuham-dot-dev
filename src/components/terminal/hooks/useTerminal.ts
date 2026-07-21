@@ -15,6 +15,7 @@ import {
   terminalReducer,
   type OutputLine,
   type PagerData,
+  type PanelData,
 } from "./terminalReducer";
 
 export interface UseTerminalResult {
@@ -25,6 +26,8 @@ export interface UseTerminalResult {
   history: readonly string[];
   pagerOpen: PagerData | null;
   closePager: () => void;
+  activePanel: PanelData | null;
+  closePanel: () => void;
   // Routes an ambiguous Tab-completion candidate list into scrollback as a
   // single default-variant line — matches UI-SPEC's Copywriting Contract
   // (space-separated, no framing sentence).
@@ -76,6 +79,10 @@ export function useTerminal(vfs: VFS | null, isMobile: boolean): UseTerminalResu
       });
       return;
     }
+    if (result.kind === "panel") {
+      dispatch({ type: "OPEN_PANEL", panel: { panelType: result.panelType } });
+      return;
+    }
     const lines = commandResultToLines(result);
     if (lines.length > 0) {
       dispatch({ type: "APPEND_LINES", lines });
@@ -95,6 +102,8 @@ export function useTerminal(vfs: VFS | null, isMobile: boolean): UseTerminalResu
     history: state.commandHistory,
     pagerOpen: state.pagerOpen,
     closePager: () => dispatch({ type: "CLOSE_PAGER" }),
+    activePanel: state.activePanel,
+    closePanel: () => dispatch({ type: "CLOSE_PANEL" }),
     appendCompletionCandidates: (candidates) =>
       dispatch({ type: "APPEND_LINES", lines: [{ text: candidates.join(" "), variant: "default" }] }),
   };
