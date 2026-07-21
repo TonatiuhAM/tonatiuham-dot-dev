@@ -12,6 +12,7 @@ import { useKeyboardInset } from "./hooks/useKeyboardInset";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useTerminal } from "./hooks/useTerminal";
 import Pager from "./Pager";
+import PanelShell from "./PanelShell";
 import TerminalInput, { type TerminalInputHandle } from "./TerminalInput";
 import TerminalOutput from "./TerminalOutput";
 import TerminalPrompt from "./TerminalPrompt";
@@ -49,10 +50,33 @@ export default function Terminal() {
     // anyway, but omitting it keeps intent clear: this effect keys on vfs).
   }, [vfs]);
 
-  // Disabled while the pager is open so Ctrl+L/Ctrl+C don't fire underneath
-  // the full-screen pager overlay. Phase 6 will AND in an `activePanel ===
-  // null` condition alongside this one once panels land — not now.
-  useKeyboardShortcuts({ onClear: terminal.clearOutput }, terminal.pagerOpen === null);
+  // Disabled while the pager or a panel is open so Ctrl+L/Ctrl+C don't fire
+  // underneath the full-screen pager overlay or the panel shell.
+  useKeyboardShortcuts(
+    { onClear: terminal.clearOutput },
+    terminal.pagerOpen === null && terminal.activePanel === null,
+  );
+
+  // Reused unchanged in both the no-panel case and the desktop-split case
+  // below — never duplicated inline in two places.
+  const terminalMain = (
+    <>
+      <TerminalOutput lines={terminal.lines} />
+      <TerminalPrompt cwd={terminal.cwd}>
+        <TerminalInput
+          onSubmit={terminal.submit}
+          historyPrev={history.prev}
+          historyNext={history.next}
+          onHistoryReset={history.reset}
+          inputRef={inputRef}
+          vfs={vfs}
+          onAmbiguousCompletion={terminal.appendCompletionCandidates}
+          actionsRef={inputActionsRef}
+        />
+      </TerminalPrompt>
+      {isMobile && <ChipBar onSubmit={terminal.submit} actionsRef={inputActionsRef} />}
+    </>
+  );
 
   return (
     // Scrollback sits above; the live two-line prompt (path + input) always
@@ -72,23 +96,22 @@ export default function Terminal() {
     >
       {terminal.pagerOpen !== null ? (
         <Pager state={terminal.pagerOpen} onClose={terminal.closePager} isMobile={isMobile} />
+      ) : terminal.activePanel !== null ? (
+        isMobile ? (
+          <PanelShell state={terminal.activePanel} onClose={terminal.closePanel} />
+        ) : (
+          <div className="split-container">
+            <div
+              className="pane pane--terminal"
+              onMouseEnter={() => inputRef.current?.focus()}
+            >
+              {terminalMain}
+            </div>
+            <PanelShell state={terminal.activePanel} onClose={terminal.closePanel} />
+          </div>
+        )
       ) : (
-        <>
-          <TerminalOutput lines={terminal.lines} />
-          <TerminalPrompt cwd={terminal.cwd}>
-            <TerminalInput
-              onSubmit={terminal.submit}
-              historyPrev={history.prev}
-              historyNext={history.next}
-              onHistoryReset={history.reset}
-              inputRef={inputRef}
-              vfs={vfs}
-              onAmbiguousCompletion={terminal.appendCompletionCandidates}
-              actionsRef={inputActionsRef}
-            />
-          </TerminalPrompt>
-          {isMobile && <ChipBar onSubmit={terminal.submit} actionsRef={inputActionsRef} />}
-        </>
+        terminalMain
       )}
     </div>
   );

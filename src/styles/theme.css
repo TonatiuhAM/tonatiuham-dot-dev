@@ -394,6 +394,100 @@ body {
   box-sizing: border-box;
 }
 
+/* Panel shell (Plan 05-04, D-10) — desktop 55/45 split: .split-container is
+   a row-flex sitting inside .terminal's existing flex-column context,
+   matching .terminal-output's own min-height: 0 overflow-trap fix. */
+.split-container {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 55% terminal pane — locked, non-adjustable split per UI-SPEC. Divider is
+   --color-dim per the Color table. */
+.pane--terminal {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 55%;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--color-dim);
+}
+
+/* Focus ring is applied via :focus-within (not :focus) because the real
+   focus target is TerminalInput's hidden <input>, not this pane div
+   itself. */
+.pane--terminal:focus-within {
+  box-shadow: inset 0 0 0 2px var(--color-cyan);
+}
+
+/* 45% panel pane. touch-action: none is scoped to this element only (never
+   global) per RESEARCH.md's explicit warning, so the swipe-close gesture's
+   native touchmove listener can suppress the browser's pull-to-refresh.
+   outline: none because the focus-ring rule below replaces the browser
+   default. */
+.panel-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 45%;
+  min-width: 0;
+  padding: 16px;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  background: var(--color-bg);
+}
+
+/* Focus ring scoped to desktop-split mode only, per UI-SPEC explicitly
+   limiting the ring to "the desktop 55/45 split" — the mobile full-view
+   variant never shows it. */
+.panel-shell:not(.panel-shell--mobile):focus {
+  box-shadow: inset 0 0 0 2px var(--color-cyan);
+}
+
+/* Mobile full-view replacement — matches .pager's own height: 100dvh
+   full-screen-takeover precedent. position: relative anchors the
+   absolutely-positioned close button below. */
+.panel-shell--mobile {
+  flex: 1 1 auto;
+  height: 100dvh;
+  width: 100%;
+  position: relative;
+}
+
+/* Label role — matches .pager-status-bar's exact 14px/400/1.4 precedent. */
+.panel-shell-header {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-dim);
+  margin-bottom: 8px;
+}
+
+/* Body role. */
+.panel-shell-body {
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--color-fg);
+}
+
+/* Mobile-only close button (D-10) — same cyan/44px touch-target convention
+   as .pager-close-button, positioned absolutely relative to
+   .panel-shell--mobile's own position: relative. */
+.panel-shell-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-height: 44px;
+  min-width: 44px;
+  background: var(--color-bg-secondary);
+  color: var(--color-cyan);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+
 /* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02): base terminal
    text and pager text read as too small on an actual phone screen. The
    project owner explicitly authorized overriding the previously-locked
