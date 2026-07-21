@@ -34,6 +34,7 @@ key-files:
     - src/components/terminal/TerminalInput.tsx
     - src/components/terminal/Terminal.tsx
     - src/styles/theme.css
+    - src/components/terminal/Pager.tsx  # added post-checkpoint (Task 3 human-verify deviation) — NOT in this plan's original PLAN.md files_modified list
 
 key-decisions:
   - "useIsMobile/useKeyboardInset/computeKeyboardInset use named exports (not default), consistent with the project's existing hook/utility convention (useTerminal, useCommandHistory, computePagerScroll) — the plan's action text said 'exporting a default hook' but CLAUDE.md's naming convention (named exports for functions/hooks, default only for React components) takes precedence per the project's own documented rule"
@@ -113,6 +114,38 @@ _Note: Task 1 followed the full RED/GREEN TDD cycle (no REFACTOR commit needed �
 
 **Total deviations:** 1 auto-fixed (1 judgment call on an acceptance-criteria phrasing mismatch, not a functional defect)
 **Impact on plan:** No scope creep, no functional gap — the loop-based implementation is functionally equivalent to (and more maintainable than) 8 hand-written buttons.
+
+---
+
+### Human-verify-driven fixes (Task 3 checkpoint, round 1)
+
+The human tester ran the real build on a real Android phone (Chrome), forwarded via SSH port-forward, and reported three confirmed issues during Task 3's `checkpoint:human-verify`. All three were fixed in-scope as deviations from this plan (not deferred to a future plan) since they block core mobile navigation or directly regress this plan's own D-08/D-09 keyboard-avoidance and D-06/D-07 chip-bar UAT scope. Commit: `42cda91`.
+
+**2. [Rule 2 - missing critical functionality] `.terminal-output` did not effectively support horizontal scroll for oversized pre-formatted content**
+- **Found during:** Task 3 human-verify, real Android Chrome device
+- **Issue:** `fastfetch`'s ASCII banner (locked content in `src/lib/terminal/commands/core/fastfetch.ts` — composes to ~140 CSS-px-wide rows, must NOT be reformatted) rendered wider than a ~400-430px phone viewport. `.terminal-output` relied on the `overflow: auto` shorthand; on the real device this content was simply clipped at the viewport edge with no discoverable/usable scroll affordance.
+- **Fix:** Replaced the shorthand with explicit `overflow-y: auto` + `overflow-x: auto`, plus `-webkit-overflow-scrolling: touch` for momentum scroll on iOS/Android WebKit. Vertical scroll behavior (the `min-height: 0` flexbox fix) is unaffected — confirmed via `npm test`/`npm run build`.
+- **Files modified:** `src/styles/theme.css`
+- **Commit:** `42cda91`
+
+**3. [Rule 4 - user-approved architectural/spec override] Base and pager typography too small to read comfortably on a real phone**
+- **Found during:** Task 3 human-verify, real Android Chrome device
+- **Issue:** Body text (16px, browser default), `.chip-pill` (16px), `.pager-status-bar` (14px), and `.pager-content--rendered h1/h2/h3` (16px, explicitly commented "never scaled up" per 05-UI-SPEC.md's locked Typography Scale decision) all read as too small on an actual phone screen.
+- **This is a Rule 4 case, not a Rules 1-3 auto-fix**, because it directly contradicts a previously locked spec decision (05-UI-SPEC.md Typography Scale). The project owner was asked directly whether to override the lock for mobile specifically and explicitly confirmed yes — this supersedes the prior lock for mobile only; desktop is unchanged.
+- **Fix:** Added a `@media (max-width: 768px)` block in `theme.css` bumping `body` to 18px, `.chip-pill` to 18px, `.pager-status-bar` to 16px, and `.pager-content--rendered h1/h2/h3` to 18px — all scoped inside the media query so desktop (everything outside it) is completely unchanged. The `.pager-content--rendered h1/h2/h3` "never scaled up" code comment was updated to document that this was an explicit user-authorized mobile-only override, not silently dropped.
+- **Files modified:** `src/styles/theme.css`
+- **Commit:** `42cda91`
+
+**4. [Rule 2 - missing critical functionality, cross-phase spec gap] Pager has no way to close on mobile**
+- **Found during:** Task 3 human-verify, real Android Chrome device
+- **Issue:** `Pager.tsx` closed ONLY via physical `q`/`Esc` keypress (`usePagerKeys`'s `onClose` handler). On mobile, there is no focused text input inside the pager to summon a virtual keyboard from, so a mobile user opening `about`/`projects`/`cv` had no way to exit the pager short of reloading the page. `Especificaciones/diseno-general.md`'s Pager section explicitly requires a visible close button on mobile ("botón visible de cerrar"), but this was never implemented in Phase 4, and `Pager.tsx` was not in the `files_modified` scope of any of Phase 5's 4 plans (05-01 through 05-04) until now.
+- **Fix:** Added a mobile-only `isMobile: boolean` prop to `Pager.tsx` (threaded from `Terminal.tsx`'s existing `useIsMobile()` value via a new `isMobile={isMobile}` prop on the `<Pager>` call site). Renders a `✕` close button, styled per `05-UI-SPEC.md`'s already-established mobile close-button convention (cyan `--color-cyan` glyph, `min-height`/`min-width: 44px` touch target) even though that UI-SPEC entry was originally scoped to Plan 05-04's panel close button, not the pager — reused for visual consistency. `onClick` calls the exact same `onClose` prop/callback the `q`/`Esc` handler already calls — no duplicated close logic. New `.pager-close-button` CSS rule added to `theme.css`, positioned `fixed` top-right with a z-index above `.pager-content`.
+- **Files modified beyond this plan's original `files_modified` list:** `src/components/terminal/Pager.tsx` (**not** listed in this plan's frontmatter `files_modified` — flagged explicitly as new scope), `src/components/terminal/Terminal.tsx` (already in scope), `src/styles/theme.css` (already in scope)
+- **Commit:** `42cda91`
+
+**Verification for all three (2-4):** `npm test` — 268/268 passing, no regressions. `npm run build` — succeeds, no new TypeScript errors. No `Pager.test.tsx` exists (and none was added) — per 05-RESEARCH.md Pitfall 7, this project has no jsdom/@testing-library installed, so this remains a manual-verification-only change like the rest of this plan's UI work; it awaits a second human-verify pass on a real device before Task 3's checkpoint can be approved.
+
+**Task 3 checkpoint is still open.** This round of fixes has NOT itself been verified on a real device — the executor cannot test on a physical phone. The orchestrator should route this back to the human tester for re-verification before Task 3/this plan can be marked complete.
 
 ## Issues Encountered
 
