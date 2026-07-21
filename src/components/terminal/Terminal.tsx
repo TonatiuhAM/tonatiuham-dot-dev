@@ -71,7 +71,7 @@ export default function Terminal() {
       }}
     >
       {terminal.pagerOpen !== null ? (
-        <Pager state={terminal.pagerOpen} onClose={terminal.closePager} />
+        <Pager state={terminal.pagerOpen} onClose={terminal.closePager} isMobile={isMobile} />
       ) : (
         <>
           <TerminalOutput lines={terminal.lines} />

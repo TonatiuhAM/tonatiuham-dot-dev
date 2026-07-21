@@ -17,7 +17,19 @@ import { renderOutputLine } from "./renderOutputLine";
 // theme.css — hardcoded rather than read via getComputedStyle at runtime.
 const LINE_HEIGHT_PX = 19.2;
 
-export default function Pager({ state, onClose }: { state: PagerData; onClose: () => void }) {
+export default function Pager({
+  state,
+  onClose,
+  isMobile,
+}: {
+  state: PagerData;
+  onClose: () => void;
+  // Task 3 checkpoint follow-up (Plan 05-02): on mobile there is no focused
+  // text input inside the pager to summon a keyboard from, so the q/Esc
+  // handler below is unreachable — a visible close button is the only exit.
+  // Gated on isMobile so desktop keeps its keyboard-only close (unchanged).
+  isMobile: boolean;
+}) {
   // Used as the status bar's total-line denominator in BOTH modes (matches
   // what real `less` reports: source line count, not visual row count) — see
   // RESEARCH.md Pattern 2. Never used to split content before ReactMarkdown.
@@ -76,6 +88,16 @@ export default function Pager({ state, onClose }: { state: PagerData; onClose: (
 
   return (
     <div className="pager">
+      {isMobile && (
+        <button
+          type="button"
+          className="pager-close-button"
+          onClick={onClose}
+          aria-label="Close pager"
+        >
+          {"✕"}
+        </button>
+      )}
       <div className="pager-content" ref={containerRef} onScroll={handleScroll} tabIndex={-1}>
         {state.rendered ? (
           <div className="pager-content--rendered">

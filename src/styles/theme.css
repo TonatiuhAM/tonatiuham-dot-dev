@@ -79,7 +79,18 @@
      overflow trap). */
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  /* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02) found the
+     fastfetch ASCII banner (~140ch wide, locked content — see
+     commands/core/fastfetch.ts) silently clipped at the viewport edge on
+     narrow phone screens instead of being scrollable. `.terminal`'s
+     `white-space: pre` never wraps that content, so this axis must be
+     explicitly scrollable — relying on the `overflow: auto` shorthand
+     wasn't enough to make the affordance discoverable/usable in practice.
+     -webkit-overflow-scrolling gives momentum/inertia scroll on iOS/Android
+     WebKit instead of the default janky stop-start touch drag. */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .terminal-prompt {
@@ -273,9 +284,13 @@ body {
 }
 
 /* Rendered-mode markdown element overrides (react-markdown output only).
-   Headers stay at Body size (16px) per UI-SPEC's locked override — never
-   scaled up — so the status bar's source-line-count estimate stays honest;
-   headers are differentiated by color + weight only. */
+   Headers stay at Body size (16px) on desktop per UI-SPEC's locked
+   override — so the status bar's source-line-count estimate stays honest;
+   headers are differentiated by color + weight only. Real-device mobile
+   UAT (Task 3 checkpoint, Plan 05-02) found this too small to read
+   comfortably on a phone; the project owner explicitly authorized a
+   mobile-only override of this lock (see the `@media (max-width: 768px)`
+   block below) — desktop is intentionally left unchanged here. */
 .pager-content--rendered h1 {
   color: var(--color-purple);
   font-weight: 700;
@@ -346,4 +361,55 @@ body {
 .pager-content--rendered p,
 .pager-content--rendered li {
   margin: 8px 0;
+}
+
+/* Mobile-only pager close button (Task 3 checkpoint follow-up, Plan 05-02).
+   On mobile there is no keyboard to press q/Esc from (no text input is
+   focused inside the pager to summon one), so a mobile user opening
+   `about`/`projects`/`cv` was previously stuck with no way to close it —
+   a genuine spec gap (diseno-general.md's Pager section requires a visible
+   close button on mobile) that Phase 4 never implemented. Reuses the exact
+   same cyan/44px touch-target convention 05-UI-SPEC.md already establishes
+   for the mobile panel's close button (Plan 05-04), applied here to the
+   pager instead. `position: fixed` (not `absolute`) because `.pager` has
+   no `position: relative` ancestor need — it already spans the full
+   viewport, so fixed-to-viewport and fixed-to-.pager are equivalent here. */
+.pager-close-button {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  background: var(--color-bg-secondary);
+  color: var(--color-cyan);
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+
+/* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02): base terminal
+   text and pager text read as too small on an actual phone screen. The
+   project owner explicitly authorized overriding the previously-locked
+   16px/14px sizes for mobile only — desktop (everything outside this
+   query) is completely unchanged. */
+@media (max-width: 768px) {
+  body {
+    font-size: 18px;
+  }
+
+  .chip-pill {
+    font-size: 18px;
+  }
+
+  .pager-status-bar {
+    font-size: 16px;
+  }
+
+  .pager-content--rendered h1,
+  .pager-content--rendered h2,
+  .pager-content--rendered h3 {
+    font-size: 18px;
+  }
 }
