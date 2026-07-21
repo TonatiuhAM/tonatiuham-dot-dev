@@ -58,6 +58,11 @@ export const fastfetch: Command = {
     // grep/wc) keeps working unchanged, regardless of device — entries is
     // the structured form the renderer actually consumes (see ls.ts for the
     // same pattern), and is the only thing that differs by device.
+    //
+    // WR-02 (05-REVIEW.md): reading ctx.isMobile here is a deliberately
+    // accepted, documented crack in the kernel's zero-UI-dependency
+    // guarantee — see the long comment on TerminalContext.isMobile in
+    // ../types.ts for why a clean removal wasn't performed in this fix pass.
     const desktopRows = composeSideBySide(ART_LINES, INFO_LINES);
     if (ctx.isMobile === true) {
       // Task 3 checkpoint round 4 (Plan 05-02): the human tester confirmed
