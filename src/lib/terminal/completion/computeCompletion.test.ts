@@ -39,4 +39,23 @@ describe("computeCompletion", () => {
     if (result.type !== "ambiguous") throw new Error("expected ambiguous result");
     expect(result.candidates.length).toBe(getAllCommands().length);
   });
+
+  // WR-04 regression (05-REVIEW.md): a bare whitespace split would treat the
+  // space inside an unterminated quote as a position boundary, splitting
+  // `cat "about ` into `["cat", "\"about", ""]` and matching everything at
+  // the resulting empty-fragment position instead of correctly recognizing
+  // one in-progress word `about ` (with the embedded space) that matches no
+  // real cwd entry ("about.md" has a dot, not a space).
+  it("keeps an embedded space inside an unterminated quote as part of the same in-progress word, matching real tokenize() semantics", () => {
+    const vfs = makeTestVFS();
+    expect(computeCompletion('cat "about ', vfs)).toEqual({ type: "none" });
+  });
+
+  it("still completes an unterminated quoted fragment with no embedded space against cwd entries", () => {
+    const vfs = makeTestVFS();
+    expect(computeCompletion('cat "pers', vfs)).toEqual({
+      type: "unique",
+      completedInput: "cat personal",
+    });
+  });
 });
