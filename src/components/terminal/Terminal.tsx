@@ -50,11 +50,17 @@ export default function Terminal() {
     // anyway, but omitting it keeps intent clear: this effect keys on vfs).
   }, [vfs]);
 
-  // Disabled while the pager or a panel is open so Ctrl+L/Ctrl+C don't fire
-  // underneath the full-screen pager overlay or the panel shell.
+  // Disabled while the pager is open (always full-screen) or while a panel
+  // is open on mobile (where PanelShell also fully replaces the terminal —
+  // see the isMobile branch below). On desktop, a panel only occupies the
+  // right-hand 45% split; the terminal pane stays fully rendered, focused,
+  // and interactive in the other 55%, so shortcuts must keep working there
+  // (WR-05, 05-REVIEW.md) — disabling them unconditionally whenever any
+  // panel was open was broader than the actual full-screen-overlay cases
+  // this guard exists for.
   useKeyboardShortcuts(
     { onClear: terminal.clearOutput },
-    terminal.pagerOpen === null && terminal.activePanel === null,
+    terminal.pagerOpen === null && (terminal.activePanel === null || !isMobile),
   );
 
   // Reused unchanged in both the no-panel case and the desktop-split case
