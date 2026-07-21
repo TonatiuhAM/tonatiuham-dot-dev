@@ -21,6 +21,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { computeCompletion } from "../../lib/terminal/completion/computeCompletion";
 import type { VFS } from "../../lib/terminal/vfs/vfs";
+import { useIsMobile } from "./hooks/useIsMobile";
 
 // Imperative action surface exposed via `actionsRef`, so a UI trigger other
 // than a physical keypress (Plan 05-02's mobile ChipBar Tab/history buttons)
@@ -67,13 +68,11 @@ export default function TerminalInput({
   const [value, setValue] = useState("");
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = externalRef ?? ownRef;
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     function tryFocus() {
-      const isDesktop =
-        typeof window !== "undefined" &&
-        window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-      if (isDesktop) inputRef.current?.focus();
+      if (!isMobile) inputRef.current?.focus();
     }
     tryFocus();
     const raf =
@@ -85,8 +84,10 @@ export default function TerminalInput({
     };
     // Intentionally runs once on mount only — re-running on every keystroke
     // re-render would fight the user for focus. `inputRef` itself is stable
-    // across renders (a ref object never changes identity), so omitting it
-    // from deps doesn't risk a stale closure.
+    // across renders (a ref object never changes identity). `isMobile` is
+    // captured from the mount-time render, but the retry window (rAF + 50ms)
+    // is far shorter than any realistic hover/pointer capability change, so
+    // omitting it from deps doesn't risk an observable stale value.
   }, []);
 
   function recallPrev() {
