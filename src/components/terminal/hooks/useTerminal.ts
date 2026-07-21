@@ -3,7 +3,7 @@
 // lines. This is the concrete useReducer consumer that satisfies UI-01 —
 // the point where the kernel (parser + executor + VFS) and the pure React
 // state layer (Plan 03-02's reducer) actually meet.
-import { useReducer } from "react";
+import { useCallback, useReducer } from "react";
 import { execute } from "../../../lib/terminal/executor";
 import { parse } from "../../../lib/terminal/parser/parser";
 import type { VFS } from "../../../lib/terminal/vfs/vfs";
@@ -94,17 +94,37 @@ export function useTerminal(vfs: VFS | null, isMobile: boolean): UseTerminalResu
     // buildPromptEchoLines).
   };
 
+  // WR-03: these were previously inline arrow function literals, so
+  // useTerminal() returned a brand-new function reference for each of these
+  // on every render (this hook itself re-runs on every Terminal render).
+  // Consumers effect-depend on these (e.g. PanelShell's touch-gesture effect
+  // depends on `[onClose]`, usePanelKeys's effect depends on `[handlers]`
+  // where `handlers` wraps one of these) — an unstable reference tears down
+  // and re-adds native listeners on every parent re-render, not just on
+  // mount/unmount. For the touch-gesture effect specifically this was a
+  // correctness bug, not just wasted work: `startY` reset to 0 every time the
+  // listener was torn down and recreated mid-gesture. `dispatch` from
+  // `useReducer` is itself referentially stable across renders, so these
+  // callbacks have an empty dependency array.
+  const clearOutput = useCallback(() => dispatch({ type: "CLEAR" }), []);
+  const closePager = useCallback(() => dispatch({ type: "CLOSE_PAGER" }), []);
+  const closePanel = useCallback(() => dispatch({ type: "CLOSE_PANEL" }), []);
+  const appendCompletionCandidates = useCallback(
+    (candidates: string[]) =>
+      dispatch({ type: "APPEND_LINES", lines: [{ text: candidates.join(" "), variant: "default" }] }),
+    [],
+  );
+
   return {
     lines: state.lines,
     cwd: vfs?.cwd ?? "",
     submit,
-    clearOutput: () => dispatch({ type: "CLEAR" }),
+    clearOutput,
     history: state.commandHistory,
     pagerOpen: state.pagerOpen,
-    closePager: () => dispatch({ type: "CLOSE_PAGER" }),
+    closePager,
     activePanel: state.activePanel,
-    closePanel: () => dispatch({ type: "CLOSE_PANEL" }),
-    appendCompletionCandidates: (candidates) =>
-      dispatch({ type: "APPEND_LINES", lines: [{ text: candidates.join(" "), variant: "default" }] }),
+    closePanel,
+    appendCompletionCandidates,
   };
 }
