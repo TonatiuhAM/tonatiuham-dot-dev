@@ -101,6 +101,20 @@ describe("terminalReducer", () => {
       expect(closed.nextLineId).toBe(state.nextLineId);
       expect(closed.commandHistory).toEqual(state.commandHistory);
     });
+
+    // WR-01 regression: without this, a panel left open in state underneath
+    // a pager (desktop split view) would silently resurrect itself once the
+    // pager closed, since CLOSE_PAGER alone never touched activePanel.
+    it("OPEN_PAGER clears any already-open activePanel (mutual exclusivity)", () => {
+      const withPanel: TerminalState = {
+        ...initialTerminalState,
+        activePanel: { panelType: "cmatrix" },
+      };
+      const pager: PagerData = { filename: "about.md", content: "# About", rendered: true };
+      const opened = terminalReducer(withPanel, { type: "OPEN_PAGER", pager });
+      expect(opened.pagerOpen).toEqual(pager);
+      expect(opened.activePanel).toBeNull();
+    });
   });
 
   describe("OPEN_PANEL / CLOSE_PANEL", () => {
@@ -138,6 +152,20 @@ describe("terminalReducer", () => {
         panel: { panelType: "tetris" },
       });
       expect(openedTetris.activePanel).toEqual({ panelType: "tetris" });
+    });
+
+    // WR-01 regression: symmetric with the OPEN_PAGER case above — opening a
+    // panel while a pager is open (e.g. via the still-focused terminal input
+    // in desktop split view) must not leave a stale pagerOpen behind.
+    it("OPEN_PANEL clears any already-open pagerOpen (mutual exclusivity)", () => {
+      const pager: PagerData = { filename: "about.md", content: "# About", rendered: true };
+      const withPager: TerminalState = { ...initialTerminalState, pagerOpen: pager };
+      const opened = terminalReducer(withPager, {
+        type: "OPEN_PANEL",
+        panel: { panelType: "tetris" },
+      });
+      expect(opened.activePanel).toEqual({ panelType: "tetris" });
+      expect(opened.pagerOpen).toBeNull();
     });
   });
 });

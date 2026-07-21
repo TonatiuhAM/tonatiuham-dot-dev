@@ -74,13 +74,23 @@ export function terminalReducer(state: TerminalState, action: TerminalAction): T
     case "PUSH_HISTORY":
       return { ...state, commandHistory: [...state.commandHistory, action.command] };
     case "OPEN_PAGER":
-      return { ...state, pagerOpen: action.pager };
+      // WR-01: OPEN_PAGER and OPEN_PANEL are mutually exclusive — each clears
+      // the other. Without this, a desktop split-view panel could stay open
+      // in state underneath a pager opened via the still-focused terminal
+      // input (e.g. `about` while `cmatrix` is active); Terminal.tsx's render
+      // ternary gives pagerOpen priority so PanelShell silently unmounts, but
+      // closing the pager (CLOSE_PAGER only clears pagerOpen) would then fall
+      // through to the still-non-null activePanel and resurrect a panel the
+      // user never explicitly reopened.
+      return { ...state, pagerOpen: action.pager, activePanel: null };
     case "CLOSE_PAGER":
       return { ...state, pagerOpen: null };
     case "OPEN_PANEL":
       // Plain-assignment replace is PANEL-03's entire single-slot mechanic —
       // no "already open" branching needed, matching OPEN_PAGER above.
-      return { ...state, activePanel: action.panel };
+      // Also clears pagerOpen for the same mutual-exclusivity reason as
+      // OPEN_PAGER above (WR-01).
+      return { ...state, activePanel: action.panel, pagerOpen: null };
     case "CLOSE_PANEL":
       return { ...state, activePanel: null };
     default:
