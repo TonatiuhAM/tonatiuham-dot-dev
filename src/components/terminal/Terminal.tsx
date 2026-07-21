@@ -78,21 +78,47 @@ export default function Terminal() {
     </>
   );
 
+  // CR-02: clicking to refocus the hidden input, same as clicking inside a
+  // real terminal window — EXCEPT when the click is the mouseup that ends a
+  // drag-selection: focusing the hidden input would collapse the selection
+  // before the user can copy it (WR-03 in a prior review round), so a
+  // non-collapsed selection skips the refocus. Extracted to a shared handler
+  // (rather than living inline on the outer `.terminal` wrapper) so it can be
+  // scoped to only the terminal pane in the desktop split-view branch below —
+  // see refocusOnClick's own comment for why that scoping matters.
+  const refocusOnClick = () => {
+    const sel = window.getSelection();
+    if (sel === null || sel.isCollapsed) inputRef.current?.focus();
+  };
+
   return (
     // Scrollback sits above; the live two-line prompt (path + input) always
     // renders last, at the bottom — matches the mental model of "history
-    // above, cursor below" that a real terminal emulator has. Clicking
-    // anywhere in this area (blank space or scrollback) returns focus to the
-    // live input, same as clicking inside a real terminal window — EXCEPT
-    // when the click is the mouseup that ends a drag-selection: focusing the
-    // hidden input would collapse the selection before the user can copy it
-    // (WR-03), so a non-collapsed selection skips the refocus.
+    // above, cursor below" that a real terminal emulator has.
+    //
+    // CR-02: this outer `.terminal` wrapper used to carry the refocus-on-click
+    // handler directly and unconditionally, which wrapped the ENTIRE
+    // subtree — including PanelShell in the desktop split-view branch below.
+    // Since PanelShell never calls stopPropagation(), any click anywhere
+    // inside the panel pane bubbled up here and stole focus back to the
+    // terminal's hidden input, contradicting the locked "focus follows mouse"
+    // spec (clicking inside the panel must not hand focus back to the
+    // terminal — only the mouse leaving the panel does).
+    //
+    // Fix: only attach the handler here when there's no risk of a PanelShell
+    // sibling in this subtree (pager view, mobile panel view — which fully
+    // replaces the terminal — or the plain no-overlay view). In the desktop
+    // split-view branch, `onClick` is omitted here and instead attached
+    // directly to `.pane--terminal` below, so it never fires for clicks
+    // inside the sibling `PanelShell`. Kept as a conditional prop (not an
+    // extra wrapper <div>) so `TerminalOutput`/`TerminalPrompt` remain direct
+    // flex children of `.terminal` in the plain-view case — an extra wrapper
+    // would break `.terminal-output`'s `flex: 1 1 auto` / `.terminal-prompt`'s
+    // `flex: 0 0 auto` sizing (theme.css), since those rules target immediate
+    // children of the flex container.
     <div
       className="terminal"
-      onClick={() => {
-        const sel = window.getSelection();
-        if (sel === null || sel.isCollapsed) inputRef.current?.focus();
-      }}
+      onClick={isMobile || terminal.activePanel === null ? refocusOnClick : undefined}
     >
       {terminal.pagerOpen !== null ? (
         <Pager state={terminal.pagerOpen} onClose={terminal.closePager} isMobile={isMobile} />
@@ -104,6 +130,7 @@ export default function Terminal() {
             <div
               className="pane pane--terminal"
               onMouseEnter={() => inputRef.current?.focus()}
+              onClick={refocusOnClick}
             >
               {terminalMain}
             </div>
