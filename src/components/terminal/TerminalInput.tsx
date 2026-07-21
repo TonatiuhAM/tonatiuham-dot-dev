@@ -19,6 +19,18 @@
 // initial hydration has been observed to silently no-op in real browsers
 // (not reproducible under jsdom) if the element hasn't finished layout yet.
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { computeCompletion } from "../../lib/terminal/completion/computeCompletion";
+import type { VFS } from "../../lib/terminal/vfs/vfs";
+
+// Imperative action surface exposed via `actionsRef`, so a UI trigger other
+// than a physical keypress (Plan 05-02's mobile ChipBar Tab/history buttons)
+// can invoke the exact same logic as the keyboard branches below — one
+// implementation, two triggers (D-02).
+export interface TerminalInputHandle {
+  triggerTab: () => void;
+  triggerHistoryPrev: () => void;
+  triggerHistoryNext: () => void;
+}
 
 export default function TerminalInput({
   onSubmit,
@@ -26,6 +38,9 @@ export default function TerminalInput({
   historyNext,
   onHistoryReset,
   inputRef: externalRef,
+  vfs = null,
+  onAmbiguousCompletion,
+  actionsRef,
 }: {
   onSubmit: (input: string) => void;
   historyPrev: () => string | undefined;
@@ -36,6 +51,18 @@ export default function TerminalInput({
   // Optional: lets a parent (Terminal.tsx) refocus this exact input when the
   // user clicks anywhere else in the terminal area.
   inputRef?: RefObject<HTMLInputElement | null>;
+  // Live VFS instance — needed by computeCompletion() for position-N
+  // (cwd-entry) matches. Null during the brief pre-load window before the
+  // build-time VFS resolves (mirrors useTerminal(vfs)'s own null guard).
+  vfs?: VFS | null;
+  // Called with a sorted candidate list when Tab-completion is ambiguous —
+  // the parent routes this into scrollback (see useTerminal's
+  // appendCompletionCandidates).
+  onAmbiguousCompletion?: (candidates: string[]) => void;
+  // Optional: exposes triggerTab/triggerHistoryPrev/triggerHistoryNext so a
+  // non-keyboard UI trigger can invoke the same logic as this component's own
+  // keyboard handlers. Left unconsumed until Plan 05-02's ChipBar.
+  actionsRef?: RefObject<TerminalInputHandle | null>;
 }) {
   const [value, setValue] = useState("");
   const ownRef = useRef<HTMLInputElement>(null);
@@ -62,6 +89,30 @@ export default function TerminalInput({
     // from deps doesn't risk a stale closure.
   }, []);
 
+  function recallPrev() {
+    const recalled = historyPrev();
+    if (recalled !== undefined) setValue(recalled);
+  }
+
+  function recallNext() {
+    const recalled = historyNext();
+    if (recalled !== undefined) setValue(recalled);
+  }
+
+  // Mirrors real bash: unique match completes silently in-place, ambiguous
+  // match prints the candidate list without touching the typed text, no
+  // match is a silent no-op. `vfs` guards the brief pre-load window before
+  // the build-time VFS resolves.
+  function completeTab() {
+    if (vfs === null) return;
+    const result = computeCompletion(value, vfs);
+    if (result.type === "unique") {
+      setValue(result.completedInput);
+    } else if (result.type === "ambiguous") {
+      onAmbiguousCompletion?.(result.candidates);
+    }
+  }
+
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter") {
       onSubmit(value);
@@ -71,16 +122,31 @@ export default function TerminalInput({
     }
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      const recalled = historyPrev();
-      if (recalled !== undefined) setValue(recalled);
+      recallPrev();
       return;
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      const recalled = historyNext();
-      if (recalled !== undefined) setValue(recalled);
+      recallNext();
       return;
     }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      completeTab();
+      return;
+    }
+  }
+
+  // Runs every render (not inside useEffect) so the ref always holds the
+  // latest closures over `value`/`vfs` — mirrors the existing plain-object
+  // "ref as prop" style already used for `inputRef` above, intentionally not
+  // React.forwardRef/useImperativeHandle (no new pattern introduced here).
+  if (actionsRef) {
+    actionsRef.current = {
+      triggerTab: completeTab,
+      triggerHistoryPrev: recallPrev,
+      triggerHistoryNext: recallNext,
+    };
   }
 
   return (

@@ -25,6 +25,10 @@ export interface UseTerminalResult {
   history: readonly string[];
   pagerOpen: PagerData | null;
   closePager: () => void;
+  // Routes an ambiguous Tab-completion candidate list into scrollback as a
+  // single default-variant line — matches UI-SPEC's Copywriting Contract
+  // (space-separated, no framing sentence).
+  appendCompletionCandidates: (candidates: string[]) => void;
 }
 
 export function useTerminal(vfs: VFS | null): UseTerminalResult {
@@ -90,5 +94,7 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     history: state.commandHistory,
     pagerOpen: state.pagerOpen,
     closePager: () => dispatch({ type: "CLOSE_PAGER" }),
+    appendCompletionCandidates: (candidates) =>
+      dispatch({ type: "APPEND_LINES", lines: [{ text: candidates.join(" "), variant: "default" }] }),
   };
 }

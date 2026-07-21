@@ -76,6 +76,8 @@ export default function Terminal() {
               historyNext={history.next}
               onHistoryReset={history.reset}
               inputRef={inputRef}
+              vfs={vfs}
+              onAmbiguousCompletion={terminal.appendCompletionCandidates}
             />
           </TerminalPrompt>
         </>
