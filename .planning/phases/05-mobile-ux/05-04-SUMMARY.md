@@ -106,3 +106,27 @@ Task 3 is now approved. This plan is **complete**. Phase 6 (panels + easter eggs
 ## Self-Check: PASSED
 
 All files created by Tasks 1-2 exist on disk; both task commit hashes (`3da7a07`, `09c9a18`) are present in `git log`.
+
+---
+
+## Post-checkpoint deviation: desktop floating-window visual polish (2026-07-22)
+
+After Task 3's approval, the human product owner reviewed a live screenshot of the desktop split-view (terminal + `cmatrix`/`tetris` panel side by side) and requested a visual polish pass, explicitly citing Hyprland (a tiling window manager) as the inspiration: the split-view read as two flat, edge-to-edge, square-cornered panes with no breathing room, and the request was to make it look like floating desktop windows instead.
+
+This is a real, explicit, user-approved deviation from `05-UI-SPEC.md`'s originally locked decisions for the desktop split-view — the 55/45 split with a plain 1px `--color-dim` divider border, and an *inset* `box-shadow` focus ring on the focused pane. Same category of override as the mobile font-size decision documented in `05-02-SUMMARY.md`'s UAT rounds (a locked spec value overridden by direct, explicit user instruction after seeing the real rendered result). No architectural change, no new dependency — CSS-only, desktop-scoped (`@media (min-width: 769px)`, the exact inverse of the existing mobile `@media (max-width: 768px)` block), zero mobile impact.
+
+**What changed (`src/styles/theme.css`):**
+- **`:root`** — new `--focus-glow: 0 0 0 2px var(--color-cyan), 0 0 16px 2px rgba(125, 207, 255, 0.45);` custom property, centralizing the glow value for its three consumers.
+- **`body`** — desktop-only `padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) 16px;`, layered on top of (not replacing) the existing unconditional `padding-bottom: env(safe-area-inset-bottom);` — gives the floating terminal window breathing room against the body's radial-gradient background.
+- **`.terminal`** — desktop-only `height: calc(100dvh - 32px);` (fits exactly inside the new 16px top + 16px bottom body padding, no page-level scroll introduced), `background: var(--color-bg);` (was transparent/inherited — now reads as a solid floating surface), `border-radius: 12px;`.
+- **`.pane--terminal`** — 1px `border-right: 1px solid var(--color-dim);` divider removed unconditionally (not just inside the media query — the divider concept is fully replaced, and this selector only ever renders in desktop split mode anyway per `Terminal.tsx`'s `isMobile` branch). Desktop-only `border-radius: 12px;` and `background: var(--color-bg);` added.
+- **`.panel-shell:not(.panel-shell--mobile)`** — desktop-only `border-radius: 12px;`. `.panel-shell--mobile` intentionally gets no radius, staying full-bleed square per MOB-06.
+- **`.split-container`** — desktop-only `gap: 12px;`, replacing the removed divider border as the visual separation between the two panes.
+- **Focus ring** — the old unconditional `box-shadow: inset 0 0 0 2px var(--color-cyan);` on both `.pane--terminal:focus-within` and `.panel-shell:not(.panel-shell--mobile):focus` was removed from its original unconditional location and reintroduced desktop-only as `box-shadow: var(--focus-glow);` (an outer glow, not inset — inset reads as a flat highlight, an outer glow with a soft blur reads as a Hyprland-style active-window border).
+- **New solo-glow rule** — `.terminal:focus-within:not(:has(.split-container)):not(:has(.pager)) { box-shadow: var(--focus-glow); }`, desktop-only. Needed because `TerminalOutput`/`TerminalPrompt`/`ChipBar` (solo mode), `.pane--terminal`/`.panel-shell` (split mode), and `.pager` (pager mode) are all descendants of `.terminal` — a plain `.terminal:focus-within` rule would fire simultaneously with the split/panel glow, producing two nested glowing borders at once. The `:has()` exclusion (supported in current Chrome/Safari/Firefox; not a concern for this personal-site project) makes exactly one glow visible at a time: solo `.terminal` glows only when there's no split/pager present; during a split, only whichever of `.pane--terminal`/`.panel-shell` currently has focus glows, never `.terminal` itself; during the pager, `.terminal` never glows (excluded via `:has(.pager)`) and the pager has no glow rule of its own (it's a single full-screen overlay with no focus-switching concept).
+
+**Verification:** `npm test` — 284/284 passing, no regressions, no test file needed updates (CSS-only change). `npm run build` — succeeds, no new TypeScript/Astro errors.
+
+**Note:** This is a visual-only change with no automated visual regression coverage (no jsdom/`@testing-library` layout simulation installed, per `05-RESEARCH.md` Pitfall 7 — same limitation noted for every other CSS-only change in this phase). As with every prior visual deviation in Phase 5, this needs a human screenshot/live check before being considered fully verified — it has not been visually confirmed by the executor.
+
+**Commits:** `7c4f476` (feat, CSS change), plus this SUMMARY update (docs).
