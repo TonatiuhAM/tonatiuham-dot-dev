@@ -16,6 +16,11 @@
      property always has a value even before that hook's first write (e.g.
      desktop, or a WebView without the visualViewport API). */
   --keyboard-inset: 0px;
+  /* Desktop floating-window active-border glow (Hyprland-inspired, screenshot-
+     driven post-checkpoint deviation — see @media (min-width: 769px) block
+     below and 05-04-SUMMARY.md). Centralized here so the three consumers
+     (.terminal, .pane--terminal, .panel-shell) stay in sync if tuned later. */
+  --focus-glow: 0 0 0 2px var(--color-cyan), 0 0 16px 2px rgba(125, 207, 255, 0.45);
 }
 
 /* Self-hosted JetBrains Mono — font-display: block (not swap) prevents the
@@ -405,22 +410,21 @@ body {
   overflow: hidden;
 }
 
-/* 55% terminal pane — locked, non-adjustable split per UI-SPEC. Divider is
-   --color-dim per the Color table. */
+/* 55% terminal pane — locked, non-adjustable split per UI-SPEC. The divider
+   border that used to live here (--color-dim, 1px) was removed as part of
+   the desktop floating-window polish pass (see @media (min-width: 769px)
+   below) — replaced by .split-container's gap plus each pane's own
+   background + border-radius, so the two panes read as independent floating
+   windows instead of one bordered strip. This rule is desktop-only in
+   effect (.pane--terminal never renders on mobile — see Terminal.tsx's
+   isMobile branch), so removing the border applies unconditionally rather
+   than being re-scoped inside the media query. */
 .pane--terminal {
   display: flex;
   flex-direction: column;
   flex: 0 0 55%;
   min-width: 0;
   overflow: hidden;
-  border-right: 1px solid var(--color-dim);
-}
-
-/* Focus ring is applied via :focus-within (not :focus) because the real
-   focus target is TerminalInput's hidden <input>, not this pane div
-   itself. */
-.pane--terminal:focus-within {
-  box-shadow: inset 0 0 0 2px var(--color-cyan);
 }
 
 /* 45% panel pane. touch-action: none is scoped to this element only (never
@@ -442,10 +446,10 @@ body {
 
 /* Focus ring scoped to desktop-split mode only, per UI-SPEC explicitly
    limiting the ring to "the desktop 55/45 split" — the mobile full-view
-   variant never shows it. */
-.panel-shell:not(.panel-shell--mobile):focus {
-  box-shadow: inset 0 0 0 2px var(--color-cyan);
-}
+   variant never shows it. The actual box-shadow value now lives in the
+   @media (min-width: 769px) block below (outer glow instead of inset ring,
+   see that block's comment) — kept out of this base rule entirely so no
+   focus ring of any kind is defined outside the desktop query. */
 
 /* Mobile full-view replacement — matches .pager's own height: 100dvh
    full-screen-takeover precedent. position: relative anchors the
@@ -592,5 +596,80 @@ body {
     align-items: center;
     justify-content: center;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* Desktop "floating windows" polish (Hyprland-inspired) — screenshot-driven,
+   post-checkpoint-approved visual deviation from 05-UI-SPEC.md's originally
+   locked flat/edge-to-edge split-view divider and inset focus ring (same
+   category of user-approved override as the mobile font-size decision
+   documented in 05-02-SUMMARY.md's UAT rounds; see 05-04-SUMMARY.md for this
+   one). @media (min-width: 769px) is the exact inverse of the mobile
+   breakpoint above, so mobile is pixel-identical to before this block. */
+@media (min-width: 769px) {
+  body {
+    /* Outer "wallpaper" breathing room around the floating terminal window.
+       Combines with (does not replace) the iOS safe-area padding-bottom
+       already declared on the base `body` rule above — desktop devices
+       don't have a meaningful safe-area inset in practice, but the
+       env() call is kept rather than dropped. */
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) 16px;
+  }
+
+  .terminal {
+    /* Shrinks to fit exactly inside the new 16px top + 16px bottom body
+       padding (32px total) so no page-level scroll is introduced. */
+    height: calc(100dvh - 32px);
+    /* Was transparent/inherited before this pass — needs to read as a
+       solid floating surface against the body's radial-gradient background,
+       which is now visible around it instead of hidden edge-to-edge. */
+    background: var(--color-bg);
+    border-radius: 12px;
+  }
+
+  .pane--terminal {
+    border-radius: 12px;
+    /* Matches .panel-shell's existing solid background so the two split
+       panes read as two distinct floating windows, with .split-container's
+       gap (below) showing the body's gradient through between them. */
+    background: var(--color-bg);
+  }
+
+  .panel-shell:not(.panel-shell--mobile) {
+    border-radius: 12px;
+  }
+
+  .split-container {
+    /* Replaces the old 1px .pane--terminal divider border (removed above)
+       with real breathing room between the two floating panes. */
+    gap: 12px;
+  }
+
+  /* Outer glow, Hyprland active-window-border style — replaces the old
+     inset ring. An inset ring reads as a flat highlight; an outer glow with
+     a soft blur reads as a floating window's active border. */
+  .pane--terminal:focus-within {
+    box-shadow: var(--focus-glow);
+  }
+
+  .panel-shell:not(.panel-shell--mobile):focus {
+    box-shadow: var(--focus-glow);
+  }
+
+  /* Solo/single-pane case (no split, no pager currently open): the terminal
+     itself glows, "always glowing, even if there's only one" (Hyprland
+     style). Excluded via :has() whenever .terminal contains a
+     .split-container or .pager descendant — both TerminalOutput/
+     TerminalPrompt/ChipBar (solo mode) AND .pane--terminal/.panel-shell
+     (split mode) AND .pager (pager mode) are all descendants of .terminal
+     (Terminal.tsx), so without this exclusion a solo-glow rule on .terminal
+     itself would ALSO incorrectly fire during split/pager mode, producing
+     two nested glowing borders at once. With it, exactly one glow is ever
+     visible: solo .terminal, OR whichever of .pane--terminal/.panel-shell
+     currently has focus during a split — never both, never neither. The
+     pager gets no glow rule of its own: it's a single full-screen overlay
+     with no focus-switching concept, so it doesn't need one. */
+  .terminal:focus-within:not(:has(.split-container)):not(:has(.pager)) {
+    box-shadow: var(--focus-glow);
   }
 }
