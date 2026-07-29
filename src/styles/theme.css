@@ -70,13 +70,22 @@
   font-display: block;
 }
 
-/* Root terminal shell: white-space: pre is the fix for the ASCII banner
-   rendering as an unrecognizable block mush — without it, the browser's
-   default whitespace-collapsing rule squashes every run of consecutive
-   spaces in the banner's block-art rows down to a single space, and since
-   each row has a different number of internal spaces, every row collapses
-   by a different amount and the columns stop lining up vertically. `pre`
-   preserves every space exactly as authored. line-height is pinned tight so
+/* Root terminal shell: white-space was originally `pre` to protect the
+   ASCII banner's block-art alignment (see .line-banner below for why that
+   protection still exists) — but `pre` also meant every scrollback line
+   inherited "never wrap", so any line wider than the pane (a long `ls -l`
+   row, prose in a narrow split-view pane, etc.) silently clipped/overflowed
+   instead of wrapping to the next line, which live UAT flagged as wrong
+   ("no quiero que el texto de las terminales se recorte... quiero que
+   simule como en las terminales reales"). `pre-wrap` is the fix: it keeps
+   `pre`'s significant-whitespace/explicit-linebreak preservation (still
+   needed for column-aligned output and the two-line prompt) but additionally
+   wraps a line at the container edge when it doesn't fit, instead of
+   overflowing. The one thing this change WOULD break — the fastfetch
+   ASCII banner reflowing and destroying its character-grid alignment — is
+   prevented by the dedicated `.line-banner { white-space: pre; }` rule
+   below, which re-asserts non-wrapping specifically for banner rows and
+   overrides this more permissive default. line-height is pinned tight so
    adjacent block-art rows tile with no visible seam between them (inherited
    by every descendant line, including the live/echoed prompt rows).
    height: 100dvh + flex-column pins the live prompt (.terminal-prompt, a
@@ -98,7 +107,7 @@
   padding: 0.5rem 1rem calc(0.5rem + var(--keyboard-inset)) 1rem;
   box-sizing: border-box;
   overflow: hidden;
-  white-space: pre;
+  white-space: pre-wrap;
   line-height: 1.2;
 }
 
@@ -113,12 +122,16 @@
   /* Real-device mobile UAT (Task 3 checkpoint, Plan 05-02) found the
      fastfetch ASCII banner (~140ch wide, locked content — see
      commands/core/fastfetch.ts) silently clipped at the viewport edge on
-     narrow phone screens instead of being scrollable. `.terminal`'s
-     `white-space: pre` never wraps that content, so this axis must be
-     explicitly scrollable — relying on the `overflow: auto` shorthand
-     wasn't enough to make the affordance discoverable/usable in practice.
-     -webkit-overflow-scrolling gives momentum/inertia scroll on iOS/Android
-     WebKit instead of the default janky stop-start touch drag. */
+     narrow phone screens instead of being scrollable. The banner's
+     `.line-banner` rows keep `white-space: pre` (see that rule above —
+     `.terminal`'s own white-space became `pre-wrap` in a later pass so
+     ordinary scrollback wraps instead of clipping, but banner rows are
+     deliberately exempted to protect their block-art alignment) and so
+     never wrap, so this axis must stay explicitly scrollable — relying on
+     the `overflow: auto` shorthand wasn't enough to make the affordance
+     discoverable/usable in practice. -webkit-overflow-scrolling gives
+     momentum/inertia scroll on iOS/Android WebKit instead of the default
+     janky stop-start touch drag. */
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -172,6 +185,20 @@
 
 .line-executable {
   color: var(--color-green);
+}
+
+/* Re-asserts non-wrapping specifically for the fastfetch ASCII banner rows
+   (see fastfetch.ts's ART_LINES / the "banner" LineVariant), overriding
+   .terminal's `white-space: pre-wrap` above. This block art is a
+   fixed-width character grid — wrapping it at the container edge would
+   scramble the alignment into unreadable "block mush" (see .terminal's own
+   comment for the full explanation). Unconditional (not scoped to any
+   media query) because fastfetch renders this same "banner" variant on
+   both mobile and desktop; the existing `@media (max-width: 768px)` rule
+   for this same selector only tunes font-size/line-height, so it composes
+   cleanly with this white-space rule rather than conflicting with it. */
+.line-banner {
+  white-space: pre;
 }
 
 .terminal-link {
@@ -456,13 +483,28 @@ body {
    windows instead of one bordered strip. This rule is desktop-only in
    effect (.pane--terminal never renders on mobile — see Terminal.tsx's
    isMobile branch), so removing the border applies unconditionally rather
-   than being re-scoped inside the media query. */
+   than being re-scoped inside the media query.
+   box-sizing: border-box (confirmed root cause fix) — the desktop polish
+   pass below adds a `border` to this element; without border-box, that
+   border ADDS to the flex-basis width (`flex: 0 0 55%`) instead of being
+   absorbed within it, and since .split-container is a tight flex row with
+   no slack (55% + 45% + 12px gap, overflow: hidden), the extra pixels have
+   nowhere to go and get clipped off the right edge — exactly the
+   "se recorta del lado derecho" bug live UAT reported. Applied
+   unconditionally (not just inside the media query) since box-sizing is
+   harmless on mobile, where this element never renders anyway.
+   padding: 16px matches .panel-shell's own padding (and .terminal's
+   solo-mode content padding) — without it, TerminalOutput/TerminalPrompt/
+   ChipBar sit flush against this pane's edges, which live UAT flagged as
+   text sitting "demasiado pegado a los bordes". */
 .pane--terminal {
   display: flex;
   flex-direction: column;
   flex: 0 0 55%;
   min-width: 0;
+  padding: 16px;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 /* 45% panel pane. touch-action: none is scoped to this element only (never
@@ -481,17 +523,33 @@ body {
   outline: none;
   touch-action: none;
   background: var(--color-bg);
+  /* Same right-edge-clipping fix and rationale as .pane--terminal's own
+     box-sizing: border-box above — this pane also gets a `border` from the
+     desktop polish pass below, and without border-box that border would add
+     to (rather than be absorbed within) the flex-basis width, with nowhere
+     for the overflow to go inside .split-container's tight, overflow:
+     hidden flex row. */
+  box-sizing: border-box;
 }
 
-/* No focus-ring/glow styling is defined for the split-view panes (base rule
-   or @media (min-width: 769px) block below). An earlier pass added a
-   Hyprland-style outer glow on whichever pane had focus; live UAT on the
-   product owner's real machine found the effect undesirable in practice
-   once actually seen ("cuando tienes seleccionada una de las terminales
-   esta como que 'brilla', eso no debe de suceder") and it was removed
-   entirely — see 05-04-SUMMARY.md for the full writeup. This reverses an
-   earlier explicit request for the same glow; real usage feedback
-   overrides the earlier untested spec preference. */
+/* No blurred glow/shadow/filter focus styling is defined for the
+   split-view panes in this base rule — that class of effect (a
+   Hyprland-style outer glow via `filter: drop-shadow(...)`) was tried in an
+   earlier pass and removed after live UAT on the product owner's real
+   machine found it undesirable once actually seen ("cuando tienes
+   seleccionada una de las terminales esta como que 'brilla', eso no debe de
+   suceder") — see 05-04-SUMMARY.md for the full writeup. A follow-up UAT
+   round clarified that request: the product owner still wants a way to
+   identify the active pane ("el glow que había SOLO sobre las márgenes...
+   ese sí debe estar ya que es la forma de identificar que la terminal esta
+   activa") — they only objected to the blur/shadow specifically, not to a
+   focus indicator existing at all. That indicator is implemented as a
+   plain border-color swap (see the `:focus`/`:focus-within` rules in the
+   @media (min-width: 769px) block below) rather than a shadow/filter: a
+   border is contained exactly to the box edge with zero blur/spread, so
+   there is nothing to "shine" outward and nothing for an overflow: hidden
+   ancestor to clip — sidestepping the exact class of bug the removed glow
+   effect had. */
 
 /* Mobile full-view replacement — matches .pager's own height: 100dvh
    full-screen-takeover precedent. position: relative anchors the
@@ -609,11 +667,14 @@ body {
      fastfetch.ts now emits these as separate "banner-info" entries,
      stacked below the art block on mobile only (see fastfetch.ts's
      ctx.isMobile branch; this variant is never produced on desktop, so it
-     never needs a non-mobile counterpart rule). Overrides .terminal's
-     white-space: pre (which would otherwise force these plain sentences to
-     overflow instead of wrap) — these are natural prose lines, not
-     fixed-column art, so wrapping is correct and is what guarantees this
-     content never needs horizontal scroll ("es un simulador de terminal").
+     never needs a non-mobile counterpart rule). Sets white-space: normal
+     explicitly rather than relying on `.terminal`'s own white-space (which
+     is `pre-wrap` as of a later pass — pre-wrap would already wrap these
+     lines, but `normal` additionally collapses whitespace runs, which is
+     the correct behavior for natural prose) — these are natural prose
+     lines, not fixed-column art, so wrapping is correct and is what
+     guarantees this content never needs horizontal scroll ("es un
+     simulador de terminal").
      Font-size intentionally NOT set here: it inherits the mobile body size
      from this same media query, so tuning that value later keeps this in
      sync automatically. */
@@ -734,6 +795,18 @@ body {
     border: 1px solid var(--color-dim);
   }
 
+  /* Solo-mode focus indicator — border-color swap only (see the "no
+     blurred glow" comment above this media query for why this is a border,
+     not a shadow/filter). :focus-within (not :focus) because focus lands on
+     the .terminal-input inside this element, not on .terminal itself.
+     border-width bumps 1px -> 2px on focus; box-sizing: border-box on
+     .terminal (base rule, unconditional) already absorbs that width change
+     within the element's own box, so this causes zero layout shift. */
+  .terminal:not(:has(.split-container)):focus-within {
+    border-color: var(--color-cyan);
+    border-width: 2px;
+  }
+
   .pane--terminal {
     border-radius: 12px;
     /* --color-surface (not --color-bg-secondary, see :root's comment) plus a
@@ -744,6 +817,18 @@ body {
        screenshot fidelity. */
     background: var(--color-surface);
     border: 1px solid var(--color-dim);
+  }
+
+  /* Split-view terminal-pane focus indicator — same border-color-swap
+     approach and :focus-within rationale as the solo-mode rule above (focus
+     lands on the .terminal-input nested inside this pane). The 1px -> 2px
+     border-width change on focus is absorbed within this pane's own box
+     thanks to box-sizing: border-box (base rule above, Issue 2's fix), so
+     it never perturbs the 55%/45% split or gets clipped by
+     .split-container's overflow: hidden. */
+  .pane--terminal:focus-within {
+    border-color: var(--color-cyan);
+    border-width: 2px;
   }
 
   /* Overrides .panel-shell's shared/base background (used by both desktop
@@ -757,6 +842,18 @@ body {
     border-radius: 12px;
     background: var(--color-surface);
     border: 1px solid var(--color-dim);
+  }
+
+  /* Split-view panel-pane focus indicator. :focus (not :focus-within) here
+     because .panel-shell itself is the focusable element (it has its own
+     tabindex + outline: none, see the base rule above) rather than
+     delegating focus to a nested input like the terminal pane does. Same
+     border-color-swap approach, same box-sizing: border-box (base rule
+     above, Issue 2's fix) absorbing the 1px -> 2px width change with zero
+     layout shift. */
+  .panel-shell:not(.panel-shell--mobile):focus {
+    border-color: var(--color-cyan);
+    border-width: 2px;
   }
 
   .split-container {
@@ -774,11 +871,15 @@ body {
   }
 
   /* No focus-triggered glow/box-shadow/filter is applied to .pane--terminal,
-     .panel-shell, or .terminal here. An earlier pass added a Hyprland-style
-     outer glow (drop-shadow filter) on whichever pane had keyboard focus —
-     live UAT on the product owner's real machine found it undesirable once
-     actually seen in practice and it was removed entirely, reversing an
-     earlier explicit request for the same effect. Real usage feedback
-     overrides the earlier untested spec preference. See 05-04-SUMMARY.md
-     for the full writeup. */
+     .panel-shell, or .terminal here, and never will be — that specific
+     effect (an earlier pass's Hyprland-style outer glow via drop-shadow
+     filter) was removed after live UAT found it undesirable in practice.
+     A focus indicator IS still applied (see the `:focus`/`:focus-within`
+     border-color-swap rules interleaved above, next to each pane's base
+     border rule) — a follow-up UAT round clarified the original glow
+     complaint was about the blur/shadow specifically, not about having a
+     focus indicator at all; a plain border-color change satisfies "identify
+     the active pane" without reintroducing any blur/spread that could
+     shine outward or get clipped by an overflow: hidden ancestor. See
+     05-04-SUMMARY.md for the full writeup. */
 }
