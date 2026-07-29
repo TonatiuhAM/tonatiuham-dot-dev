@@ -75,59 +75,42 @@ describe("fastfetch", () => {
     expect(new Set(infoStartColumns).size).toBe(1);
   });
 
-  // Task 3 checkpoint round 2 (Plan 05-02): the mobile banner-fit fix scales
-  // .line-banner down via CSS, which only works if every composed row is
-  // tagged with the "banner" variant — mirrors ls.ts's own entries pattern.
-  it("returns entries with the 'banner' variant on every row, matching content line-for-line", () => {
+  // fastfetch runs once at page load, before any panel could have opened to
+  // narrow its container — it has no way to know at execute time what width
+  // its output will later render inside. So `entries` always emits the
+  // stacked shape (art rows, then a blank separator, then info rows) and
+  // lets CSS container queries (theme.css) handle sizing for whatever
+  // container it ends up in (full-width solo terminal, narrow split pane,
+  // or mobile). This must hold regardless of whether the caller happens to
+  // set anything mobile-related on the context — the shape doesn't branch.
+  it("always tags every ART_LINES row as 'banner', followed by a blank 'default' row, followed by every INFO_LINES row as 'banner-info'", () => {
     const ctx = makeTestContext();
     const result = fastfetch.execute([], "", ctx);
     expect(result.kind).toBe("text");
-    const { content, entries } = result as {
+    const { entries } = result as {
       kind: "text";
-      content: string;
       entries?: { text: string; variant: string }[];
     };
     expect(entries).toBeDefined();
-    const contentLines = content.split("\n");
-    expect(entries?.map((e) => e.text)).toEqual(contentLines);
-    expect(entries?.every((e) => e.variant === "banner")).toBe(true);
+    const artEntries = entries!.slice(0, ART_LINES.length);
+    expect(artEntries.every((e) => e.variant === "banner")).toBe(true);
+    expect(artEntries.map((e) => e.text)).toEqual(ART_LINES);
+
+    const blankEntry = entries![ART_LINES.length];
+    expect(blankEntry).toEqual({ text: "", variant: "default" });
+
+    const infoEntries = entries!.slice(ART_LINES.length + 1);
+    expect(infoEntries.every((e) => e.variant === "banner-info")).toBe(true);
+    // Exactly the raw INFO_LINES strings — no art-column padding mixed in,
+    // unlike the `content` side-by-side string.
+    expect(infoEntries.map((e) => e.text)).toEqual(INFO_LINES);
   });
 
-  // Task 3 checkpoint round 4 (Plan 05-02): on mobile, the info block moves
-  // below the compact art block instead of being squeezed beside it.
-  describe("mobile branch (ctx.isMobile === true)", () => {
-    it("tags every ART_LINES row as 'banner', followed by a blank 'default' row, followed by every INFO_LINES row as 'banner-info'", () => {
-      const ctx = { ...makeTestContext(), isMobile: true };
-      const result = fastfetch.execute([], "", ctx);
-      expect(result.kind).toBe("text");
-      const { entries } = result as {
-        kind: "text";
-        entries?: { text: string; variant: string }[];
-      };
-      expect(entries).toBeDefined();
-      const artEntries = entries!.slice(0, ART_LINES.length);
-      expect(artEntries.every((e) => e.variant === "banner")).toBe(true);
-      expect(artEntries.map((e) => e.text)).toEqual(ART_LINES);
-
-      const blankEntry = entries![ART_LINES.length];
-      expect(blankEntry).toEqual({ text: "", variant: "default" });
-
-      const infoEntries = entries!.slice(ART_LINES.length + 1);
-      expect(infoEntries.every((e) => e.variant === "banner-info")).toBe(true);
-      // Exactly the raw INFO_LINES strings — no art-column padding mixed in,
-      // unlike the desktop side-by-side rows.
-      expect(infoEntries.map((e) => e.text)).toEqual(INFO_LINES);
-    });
-
-    it("keeps `content` identical to the desktop side-by-side string", () => {
-      const desktopCtx = makeTestContext();
-      const mobileCtx = { ...makeTestContext(), isMobile: true };
-      const desktopResult = fastfetch.execute([], "", desktopCtx);
-      const mobileResult = fastfetch.execute([], "", mobileCtx);
-      const desktopContent = (desktopResult as { kind: "text"; content: string }).content;
-      const mobileContent = (mobileResult as { kind: "text"; content: string }).content;
-      expect(mobileContent).toBe(desktopContent);
-    });
+  it("keeps `content` as the composed side-by-side string regardless of `entries`' stacked shape", () => {
+    const ctx = makeTestContext();
+    const result = fastfetch.execute([], "", ctx);
+    const content = (result as { kind: "text"; content: string }).content;
+    expect(content).toBe(composeSideBySide(ART_LINES, INFO_LINES).join("\n"));
   });
 });
 

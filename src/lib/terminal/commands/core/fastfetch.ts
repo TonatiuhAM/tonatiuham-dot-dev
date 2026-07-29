@@ -53,42 +53,34 @@ export function composeSideBySide(art: readonly string[], info: readonly string[
 export const fastfetch: Command = {
   name: "fastfetch",
   description: "Print a short system-info banner",
-  execute(_args, _stdin, ctx) {
-    // content stays the plain joined string so stdin-piping (e.g. through
-    // grep/wc) keeps working unchanged, regardless of device — entries is
-    // the structured form the renderer actually consumes (see ls.ts for the
-    // same pattern), and is the only thing that differs by device.
+  execute(_args, _stdin, _ctx) {
+    // fastfetch runs exactly once, automatically, at page load — before the
+    // user could possibly have opened a panel (cmatrix/tetris) that narrows
+    // this output's container. Its `entries` are computed once and stored
+    // as static scrollback. That means this execute() has no way to know,
+    // at the moment it runs, what container width its output will later be
+    // rendered inside (full-width solo terminal vs. narrow split pane vs.
+    // mobile) — so branching here on a device/mode flag (the old
+    // ctx.isMobile check, see 05-REVIEW.md WR-02) can never correctly react
+    // to a later layout change like opening a panel.
     //
-    // WR-02 (05-REVIEW.md): reading ctx.isMobile here is a deliberately
-    // accepted, documented crack in the kernel's zero-UI-dependency
-    // guarantee — see the long comment on TerminalContext.isMobile in
-    // ../types.ts for why a clean removal wasn't performed in this fix pass.
+    // The fix: always emit the stacked shape (art rows, then a blank
+    // separator, then info rows) unconditionally, and let CSS container
+    // queries in theme.css decide how large the art renders based on
+    // whatever container it currently finds itself in. This is the only
+    // command whose output responds to container width this way — all
+    // other commands keep clipping/scrolling when their content is too
+    // wide, per spec.
     const desktopRows = composeSideBySide(ART_LINES, INFO_LINES);
-    if (ctx.isMobile === true) {
-      // Task 3 checkpoint round 4 (Plan 05-02): the human tester confirmed
-      // the compact side-by-side art+info block (round 2's .line-banner
-      // scaling) is liked, but wants the info block readable at normal
-      // size — squeezed beside the tiny-scaled art it's unreadable. Stack
-      // the info lines below the art instead, at their own "banner-info"
-      // variant so theme.css can render them at the normal mobile body
-      // size with natural wrapping (no horizontal scroll, ever — this is a
-      // terminal simulator, not a real one). ART_LINES/INFO_LINES/
-      // composeSideBySide stay byte-for-byte locked; only how their output
-      // maps to `entries` differs here.
-      const entries = [
-        ...ART_LINES.map((text) => ({ text, variant: "banner" as const })),
-        { text: "", variant: "default" as const },
-        ...INFO_LINES.map((text) => ({ text, variant: "banner-info" as const })),
-      ];
-      return { kind: "text", content: desktopRows.join("\n"), entries };
-    }
-    return {
-      kind: "text",
-      content: desktopRows.join("\n"),
-      // "banner" variant lets theme.css scale this block down as a unit on
-      // mobile (Task 3 checkpoint round 2, Plan 05-02) without touching any
-      // other command's output styling.
-      entries: desktopRows.map((text) => ({ text, variant: "banner" as const })),
-    };
+    const entries = [
+      ...ART_LINES.map((text) => ({ text, variant: "banner" as const })),
+      { text: "", variant: "default" as const },
+      ...INFO_LINES.map((text) => ({ text, variant: "banner-info" as const })),
+    ];
+    // content stays the plain joined string (art+info composed side-by-side)
+    // so stdin-piping (e.g. through grep/wc) keeps working unchanged — it's
+    // a plain-text fallback representation, unaffected by this change. Only
+    // `entries` (what actually renders in scrollback) is always stacked now.
+    return { kind: "text", content: desktopRows.join("\n"), entries };
   },
 };
