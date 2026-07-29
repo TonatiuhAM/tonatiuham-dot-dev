@@ -194,19 +194,26 @@
    scramble the alignment into unreadable "block mush" (see .terminal's own
    comment for the full explanation).
 
-   fastfetch now ALWAYS emits its art rows and info rows as separate,
-   stacked entries (see fastfetch.ts) instead of composing them into one
-   wide row per line — ART_LINES alone is only ~77 characters, versus the
-   old side-by-side format's ~137 characters, so a single unconditional
-   `white-space: pre` is enough: it no longer needs a wider row to ever fit
-   inside a narrow split-view pane, because there's no longer a wide row to
-   begin with. The narrow-pane case (opening a panel shrinks .pane--terminal)
-   is instead handled by shrinking the art's font-size via a CSS container
-   query (see the `@container` rule below), not by wrapping it — wrapping a
-   character-grid art block still scrambles its alignment regardless of
-   container width, so shrinking is the only correct response to less
-   space. `.line-banner-info` (below) keeps its own `white-space: normal`
-   so the info block still wraps like ordinary prose in a narrow pane. */
+   fastfetch now branches its `entries` shape on whether a panel is open at
+   the moment it runs (see fastfetch.ts's `hasActivePanel` check): no panel
+   (the common case, including every auto-run-at-mount) emits the
+   side-by-side composed rows (~137 characters each, all tagged "banner"),
+   while an open panel emits the narrower stacked ART_LINES rows alone
+   (~77 characters, tagged "banner", followed by separate "banner-info"
+   rows). Either shape can end up rendered inside a narrowed
+   `.pane--terminal`: the stacked case directly (fastfetch runs while a
+   panel is already open), or the wide case indirectly (fastfetch's
+   side-by-side output was already sitting in scrollback from before any
+   panel opened, and the user opens one afterward, reflowing that old wide
+   line into the newly-narrowed pane). Both cases share the `.line-banner`
+   class, so a single unconditional `white-space: pre` covers both — the
+   narrow-pane sizing for either row width is handled by shrinking font-size
+   via a CSS container query (see the `@container` rule below), not by
+   wrapping it — wrapping a character-grid art block still scrambles its
+   alignment regardless of container width, so shrinking is the only correct
+   response to less space. `.line-banner-info` (below) keeps its own
+   `white-space: normal` so the info block still wraps like ordinary prose
+   in a narrow pane. */
 .line-banner {
   white-space: pre;
 }
@@ -865,33 +872,40 @@ body {
     border-width: 2px;
   }
 
-  /* Round 9 UAT fix: opening a panel narrows .pane--terminal to 55% of the
-     split, but fastfetch's ASCII art (ART_LINES, ~77 monospace characters
-     wide — see commands/core/fastfetch.ts) was still sized for full-width
-     solo mode, so it wrapped mid-line/clipped instead of shrinking to fit.
-     fastfetch runs exactly once at page load, before any panel could
-     possibly be open — its execute() has no way to know at that moment
-     whether a panel will LATER open and narrow this pane, so this can't be
-     solved by branching on a device/mode flag at the point fastfetch's
-     output is generated (that was the old ctx.isMobile approach, flagged as
-     a kernel-purity leak in 05-REVIEW.md's WR-02 finding, and removed along
-     with this fix). A `@container` query is the right tool instead: unlike
-     `vw` (viewport width, fixed once at load and blind to panel state) or
-     `%`/`vw`-based JS measurement, `cqw` (container query width) is relative
-     to `.pane--terminal`'s OWN rendered width in real time — as declared by
-     `container-type: inline-size` above — so it reacts correctly whether the
-     pane is at full solo width, 55% split width, or anything in between,
-     with zero JS and zero re-computation on fastfetch's part. Math: ART_LINES
-     is ~77 characters at ~0.6em/char for JetBrains Mono, so the row is
-     roughly 46.2em wide; to keep it at ~90% of the container's width at any
-     given container size: 46.2 * F = 90cqw -> F ≈ 1.95cqw. This only ever
-     applies inside .pane--terminal (i.e. desktop split-view) — the mobile
+  /* Round 9 UAT fix, round 10 update: opening a panel narrows
+     .pane--terminal to 55% of the split, but fastfetch's ASCII art could
+     still overflow if it wasn't sized for that narrower width, wrapping
+     mid-line/clipping instead of shrinking to fit. A `@container` query is
+     the right tool: unlike `vw` (viewport width, fixed once at load and
+     blind to panel state) or `%`/`vw`-based JS measurement, `cqw`
+     (container query width) is relative to `.pane--terminal`'s OWN rendered
+     width in real time — as declared by `container-type: inline-size`
+     above — so it reacts correctly whether the pane is at full solo width,
+     55% split width, or anything in between, with zero JS.
+
+     Round 10: fastfetch.ts now branches its `entries` shape on
+     `ctx.hasActivePanel` (an execution-time-accurate "is a panel open right
+     now" read, not the removed static `ctx.isMobile` device flag — see
+     fastfetch.ts and TerminalContext.hasActivePanel for why these are a
+     legitimately different, valid kind of signal). That means `.line-banner`
+     rows rendered inside `.pane--terminal` can be EITHER shape: the narrower
+     standalone ART_LINES rows (~77 monospace characters, when fastfetch runs
+     while a panel is already open) OR the wider side-by-side composed rows
+     (~137 characters, when fastfetch's earlier no-panel output is still
+     sitting in scrollback and the user opens a panel afterward, reflowing
+     that old wide line into the newly-narrowed pane). This rule must handle
+     both without overflowing, so it's tuned for the WIDER 137-character case
+     (the narrower case fits comfortably under the same scale). Math: 137
+     characters at ~0.6em/char for JetBrains Mono is roughly 82.2em wide; to
+     keep it within ~90% of the container's width at any given container
+     size: 82.2 * F = 90cqw -> F ≈ 1.1cqw. This only ever applies inside
+     .pane--terminal (i.e. desktop split-view) — the mobile
      `@media (max-width: 768px)` rule for .line-banner (further above) stays
      `vw`-based on purpose, since mobile never mounts .pane--terminal at all
      (see that rule's own comment for why `vw` is still correct there). */
   @container (max-width: 900px) {
     .line-banner {
-      font-size: clamp(6px, 1.95cqw, 16px);
+      font-size: clamp(6px, 1.1cqw, 16px);
       line-height: 1.15;
     }
   }

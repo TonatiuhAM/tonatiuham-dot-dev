@@ -53,34 +53,33 @@ export function composeSideBySide(art: readonly string[], info: readonly string[
 export const fastfetch: Command = {
   name: "fastfetch",
   description: "Print a short system-info banner",
-  execute(_args, _stdin, _ctx) {
+  execute(_args, _stdin, ctx) {
     // fastfetch runs exactly once, automatically, at page load — before the
-    // user could possibly have opened a panel (cmatrix/tetris) that narrows
-    // this output's container. Its `entries` are computed once and stored
-    // as static scrollback. That means this execute() has no way to know,
-    // at the moment it runs, what container width its output will later be
-    // rendered inside (full-width solo terminal vs. narrow split pane vs.
-    // mobile) — so branching here on a device/mode flag (the old
-    // ctx.isMobile check, see 05-REVIEW.md WR-02) can never correctly react
-    // to a later layout change like opening a panel.
+    // user could possibly have opened a panel (cmatrix/tetris), since
+    // opening one requires typing a command that can't fire before mount
+    // completes. That makes "is a panel open right now" (unlike a static
+    // device/mode flag such as the old ctx.isMobile, see 05-REVIEW.md
+    // WR-02) an execution-time-accurate signal: it's always `false` for the
+    // auto-run-at-mount case, and correctly `true` for the rarer case where
+    // the user manually re-types `fastfetch` while a panel is already open.
     //
-    // The fix: always emit the stacked shape (art rows, then a blank
-    // separator, then info rows) unconditionally, and let CSS container
-    // queries in theme.css decide how large the art renders based on
-    // whatever container it currently finds itself in. This is the only
-    // command whose output responds to container width this way — all
-    // other commands keep clipping/scrolling when their content is too
-    // wide, per spec.
+    // Behavior: no panel open (the common/default case, including every
+    // auto-run) → side-by-side layout, matching a real fastfetch. A panel
+    // open → stacked layout (art rows, blank separator, info rows), so the
+    // narrower split-view terminal pane doesn't clip the art — sized via
+    // CSS container queries in theme.css.
     const desktopRows = composeSideBySide(ART_LINES, INFO_LINES);
-    const entries = [
-      ...ART_LINES.map((text) => ({ text, variant: "banner" as const })),
-      { text: "", variant: "default" as const },
-      ...INFO_LINES.map((text) => ({ text, variant: "banner-info" as const })),
-    ];
+    const entries = ctx.hasActivePanel
+      ? [
+          ...ART_LINES.map((text) => ({ text, variant: "banner" as const })),
+          { text: "", variant: "default" as const },
+          ...INFO_LINES.map((text) => ({ text, variant: "banner-info" as const })),
+        ]
+      : desktopRows.map((text) => ({ text, variant: "banner" as const }));
     // content stays the plain joined string (art+info composed side-by-side)
-    // so stdin-piping (e.g. through grep/wc) keeps working unchanged — it's
-    // a plain-text fallback representation, unaffected by this change. Only
-    // `entries` (what actually renders in scrollback) is always stacked now.
+    // so stdin-piping (e.g. through grep/wc) keeps working unchanged in
+    // either branch — it's a plain-text fallback representation, unaffected
+    // by which `entries` shape renders in scrollback.
     return { kind: "text", content: desktopRows.join("\n"), entries };
   },
 };

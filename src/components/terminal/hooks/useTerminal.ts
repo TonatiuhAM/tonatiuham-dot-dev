@@ -68,6 +68,9 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
       print: () => {},
       clear: () => dispatch({ type: "CLEAR" }),
       history: state.commandHistory,
+      // Live read of reducer state at dispatch time — accurate for whatever
+      // moment this command actually runs (see TerminalContext.hasActivePanel).
+      hasActivePanel: state.activePanel !== null,
     };
 
     const result = execute(parsed, ctx);
