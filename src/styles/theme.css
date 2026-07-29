@@ -875,13 +875,13 @@ body {
   /* Round 9 UAT fix, round 10 update: opening a panel narrows
      .pane--terminal to 55% of the split, but fastfetch's ASCII art could
      still overflow if it wasn't sized for that narrower width, wrapping
-     mid-line/clipping instead of shrinking to fit. A `@container` query is
-     the right tool: unlike `vw` (viewport width, fixed once at load and
-     blind to panel state) or `%`/`vw`-based JS measurement, `cqw`
-     (container query width) is relative to `.pane--terminal`'s OWN rendered
-     width in real time — as declared by `container-type: inline-size`
-     above — so it reacts correctly whether the pane is at full solo width,
-     55% split width, or anything in between, with zero JS.
+     mid-line/clipping instead of shrinking to fit. `cqw` (container query
+     width) is the right tool: unlike `vw` (viewport width, fixed once at
+     load and blind to panel state) or `%`/`vw`-based JS measurement, `cqw`
+     is relative to `.pane--terminal`'s OWN rendered width in real time — as
+     declared by `container-type: inline-size` above — so it reacts
+     correctly whether the pane is at full solo width, 55% split width, or
+     anything in between, with zero JS.
 
      Round 10: fastfetch.ts now branches its `entries` shape on
      `ctx.hasActivePanel` (an execution-time-accurate "is a panel open right
@@ -898,16 +898,31 @@ body {
      (the narrower case fits comfortably under the same scale). Math: 137
      characters at ~0.6em/char for JetBrains Mono is roughly 82.2em wide; to
      keep it within ~90% of the container's width at any given container
-     size: 82.2 * F = 90cqw -> F ≈ 1.1cqw. This only ever applies inside
-     .pane--terminal (i.e. desktop split-view) — the mobile
-     `@media (max-width: 768px)` rule for .line-banner (further above) stays
-     `vw`-based on purpose, since mobile never mounts .pane--terminal at all
-     (see that rule's own comment for why `vw` is still correct there). */
-  @container (max-width: 900px) {
-    .line-banner {
-      font-size: clamp(6px, 1.1cqw, 16px);
-      line-height: 1.15;
-    }
+     size: 82.2 * F = 90cqw -> F ≈ 1.1cqw.
+
+     Round 11: this used to be wrapped in `@container (max-width: 900px)`,
+     gating the whole rule on the pane being 900px or narrower. That
+     threshold was tuned for an assumed split-view pane width that doesn't
+     match every monitor — on a wide-enough display, `.pane--terminal` can
+     stay above 900px even in split-view, so the query never matched and
+     `.line-banner` fell through to the browser default font-size, letting
+     the 137-character row overflow exactly as before this whole effort
+     started. The `@container` wrapper added nothing `clamp()` doesn't
+     already provide on its own: the 6px floor and 16px ceiling bound the
+     formula's output at both extremes, and `cqw` simply keeps scaling
+     smoothly in between — a very wide container naturally saturates at the
+     16px ceiling (the same normal, readable size solo mode already uses),
+     while a genuinely narrow one scales down via the `1.1cqw` term. So the
+     rule now applies unconditionally (still only inside this
+     `@media (min-width: 769px)` block, i.e. desktop split-view) instead of
+     behind a breakpoint that assumed a pane width the actual hardware never
+     produced. The mobile `@media (max-width: 768px)` rule for .line-banner
+     (further above) stays `vw`-based on purpose, since mobile never mounts
+     .pane--terminal at all (see that rule's own comment for why `vw` is
+     still correct there). */
+  .line-banner {
+    font-size: clamp(6px, 1.1cqw, 16px);
+    line-height: 1.15;
   }
 
   /* Overrides .panel-shell's shared/base background (used by both desktop
