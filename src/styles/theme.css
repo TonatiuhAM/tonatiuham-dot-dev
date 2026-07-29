@@ -10,6 +10,22 @@
   --color-green: #9ece6a;
   --color-red: #f7768e;
   --color-dim: #565f89;
+  /* Low-alpha rgba() translations of the four accent hues above, used only by
+     the desktop-only multi-blob body background (@media (min-width: 769px)
+     block below). Kept as named custom properties — rather than inlining
+     rgba() literals at each call site — so the desktop background stays
+     provably derived from (never drifts from) the same four Tokyo Night
+     accents already defined above; there is exactly one place to retune the
+     blob intensity. See that media query's body rule for the root cause this
+     fixes: a live UAT pass confirmed backdrop-filter: blur(16px) on
+     .terminal/.pane--terminal/.panel-shell produced ZERO visible effect,
+     because the body background it was blurring (line ~260) was a
+     near-uniform two-color gradient with nothing textured for blur to
+     reveal — these soft color blobs give it that texture. */
+  --color-blue-soft: rgba(122, 162, 247, 0.3);
+  --color-purple-soft: rgba(187, 154, 247, 0.28);
+  --color-cyan-soft: rgba(125, 207, 255, 0.22);
+  --color-green-soft: rgba(158, 206, 106, 0.18);
   --font-mono: "JetBrains Mono", monospace;
   /* Live keyboard-avoidance offset (D-08/D-09), written by
      useKeyboardInset.ts's visualViewport listener. Declared here so the
@@ -637,6 +653,32 @@ body {
        don't have a meaningful safe-area inset in practice, but the
        env() call is kept rather than dropped. */
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) 16px;
+    /* Multi-blob colorful backdrop, desktop-only — this is the direct fix
+       for a live UAT finding: the panes' backdrop-filter: blur(...) below
+       produced no perceptible visual effect at all against the base body
+       rule's background-image (a single, near-uniform, low-contrast
+       two-color radial gradient — see that rule above). Blurring an
+       already-uniform gradient looks identical to not blurring it; there
+       was nothing textured behind the glass for the blur to reveal. These
+       four soft, low-alpha radial gradients (one per Tokyo Night accent —
+       see --color-*-soft in :root) layer BEFORE the original base gradient
+       in the list, so the base gradient still shows through as the
+       coherent dark foundation while the blobs add real color variation
+       for backdrop-filter to blur into visible soft shapes (the reference
+       aesthetic: blurred wallpaper, not a flat tint). Alpha values are
+       deliberately low (0.18-0.3) — this backdrop must read as a subtle
+       ambient glow behind the floating panes, not compete with them as the
+       visual focus. No wallpaper image asset is introduced here (that
+       remains explicitly out of scope per diseno-general.md's Estética
+       visual section, deferred to a future phase with a real asset +
+       hosting decision) — this is a CSS-only enrichment of the existing
+       gradient background using colors already in the palette. */
+    background-image:
+      radial-gradient(circle at 15% 20%, var(--color-blue-soft), transparent 40%),
+      radial-gradient(circle at 85% 15%, var(--color-purple-soft), transparent 45%),
+      radial-gradient(circle at 75% 85%, var(--color-cyan-soft), transparent 42%),
+      radial-gradient(circle at 20% 85%, var(--color-green-soft), transparent 40%),
+      radial-gradient(circle at top, var(--color-bg-secondary), var(--color-bg) 70%);
   }
 
   .terminal {
@@ -657,14 +699,26 @@ body {
        con efecto blur (estética glassmorphism, coherente con blur real de
        Hyprland)"), which had only ever been half-implemented as the inert
        body-level blur(0px) placeholder above. Was a fully opaque
-       var(--color-bg) before this pass, which a live UAT pass flagged as
-       reading flat/indistinguishable from the body background now that the
-       body's gradient is visible around it (see the outer body padding
-       above). 0.72 alpha keeps the backdrop dark enough that terminal text
-       stays fully legible on top. -webkit- prefix required for Safari. */
-    background: rgba(26, 27, 38, 0.72);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+       var(--color-bg) before an earlier pass, which a live UAT pass flagged
+       as reading flat/indistinguishable from the body background now that
+       the body's gradient is visible around it (see the outer body padding
+       above). That earlier pass then set blur(16px) at 0.72 alpha — but a
+       second live UAT pass (explicit diagnostic question, not a guess)
+       confirmed THAT produced literally zero perceptible blur on either
+       pane, focused or not. Root cause: the body background being blurred
+       was still just a near-uniform two-color gradient with nothing
+       textured to reveal (see the body rule's own background-image comment
+       above for the actual fix on that side). blur(28px) here is the other
+       half of that fix — a noticeably softer/dreamier radius matching the
+       reference aesthetic — paired with a lower 0.6 alpha so more of the
+       now-colorful blurred backdrop actually bleeds through and is visible;
+       0.6 is a deliberate floor, not an arbitrary tweak — it's the lowest
+       alpha judged to still keep terminal text comfortably legible against
+       the dark base tint while sitting on top of an active blurred colorful
+       background. -webkit- prefix required for Safari. */
+    background: rgba(26, 27, 38, 0.6);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
     border-radius: 12px;
   }
 
@@ -672,23 +726,28 @@ body {
     border-radius: 12px;
     /* Same glassmorphism treatment as .terminal above, for the same reason
        (flat/opaque panes read as indistinguishable from the background) —
-       .split-container's gap (below) shows the body's blurred gradient
-       through between the two panes instead of a flat divider. */
-    background: rgba(26, 27, 38, 0.72);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+       .split-container's gap (below) shows the body's blurred, now-colorful
+       gradient through between the two panes instead of a flat divider.
+       blur(28px)/0.6 alpha values match .terminal's — see that rule's
+       comment for the full root-cause writeup (UAT-confirmed zero visible
+       blur at the old blur(16px)/0.72 values, fixed by richer body
+       background + these tuned values together). */
+    background: rgba(26, 27, 38, 0.6);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
   }
 
   /* Overrides .panel-shell's shared/base opaque background (used by both
      desktop and mobile) specifically for the desktop split-view pane —
      .panel-shell--mobile is deliberately left untouched: mobile keeps its
      existing solid/opaque full-bleed look, this is a desktop-only visual
-     pass. */
+     pass. blur(28px)/0.6 alpha values match .terminal/.pane--terminal above
+     — see .terminal's comment for the full root-cause writeup. */
   .panel-shell:not(.panel-shell--mobile) {
     border-radius: 12px;
-    background: rgba(26, 27, 38, 0.72);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: rgba(26, 27, 38, 0.6);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
   }
 
   .split-container {
