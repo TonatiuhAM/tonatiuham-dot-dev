@@ -3,12 +3,13 @@ import { makeTestVFS } from "../../vfs/test-helpers";
 import { composeSideBySide, fastfetch, ART_LINES, INFO_LINES } from "./fastfetch";
 import type { TerminalContext } from "../types";
 
-function makeTestContext(): TerminalContext {
+function makeTestContext(overrides: Partial<TerminalContext> = {}): TerminalContext {
   return {
     vfs: makeTestVFS(),
     print: () => {},
     clear: () => {},
     history: [],
+    ...overrides,
   };
 }
 
@@ -75,16 +76,43 @@ describe("fastfetch", () => {
     expect(new Set(infoStartColumns).size).toBe(1);
   });
 
-  // fastfetch runs once at page load, before any panel could have opened to
-  // narrow its container — it has no way to know at execute time what width
-  // its output will later render inside. So `entries` always emits the
-  // stacked shape (art rows, then a blank separator, then info rows) and
-  // lets CSS container queries (theme.css) handle sizing for whatever
-  // container it ends up in (full-width solo terminal, narrow split pane,
-  // or mobile). This must hold regardless of whether the caller happens to
-  // set anything mobile-related on the context — the shape doesn't branch.
-  it("always tags every ART_LINES row as 'banner', followed by a blank 'default' row, followed by every INFO_LINES row as 'banner-info'", () => {
+  // Default/common case — no panel open, including every auto-run-at-mount
+  // execution (a panel can't possibly be open yet at that moment). `entries`
+  // should mirror `content`'s side-by-side layout exactly, all tagged
+  // 'banner', so the rendered scrollback lines match the plain-text fallback
+  // line-for-line.
+  it("with no active panel, emits side-by-side entries matching `content`'s rows, all tagged 'banner'", () => {
     const ctx = makeTestContext();
+    const result = fastfetch.execute([], "", ctx);
+    expect(result.kind).toBe("text");
+    const { entries, content } = result as {
+      kind: "text";
+      content: string;
+      entries?: { text: string; variant: string }[];
+    };
+    expect(entries).toBeDefined();
+    expect(entries!.every((e) => e.variant === "banner")).toBe(true);
+    expect(entries!.map((e) => e.text)).toEqual(content.split("\n"));
+    expect(entries!.map((e) => e.text)).toEqual(composeSideBySide(ART_LINES, INFO_LINES));
+  });
+
+  it("with hasActivePanel: false explicitly, still emits side-by-side entries (same as the default/undefined case)", () => {
+    const ctx = makeTestContext({ hasActivePanel: false });
+    const result = fastfetch.execute([], "", ctx);
+    const { entries } = result as {
+      kind: "text";
+      entries?: { text: string; variant: string }[];
+    };
+    expect(entries!.every((e) => e.variant === "banner")).toBe(true);
+    expect(entries!.map((e) => e.text)).toEqual(composeSideBySide(ART_LINES, INFO_LINES));
+  });
+
+  // A panel is open (e.g. the user manually re-typed `fastfetch` while
+  // cmatrix/tetris is already showing) — the narrower split-view terminal
+  // pane needs the stacked shape so the art doesn't get squeezed illegibly
+  // next to the info column.
+  it("with an active panel, tags every ART_LINES row as 'banner', followed by a blank 'default' row, followed by every INFO_LINES row as 'banner-info'", () => {
+    const ctx = makeTestContext({ hasActivePanel: true });
     const result = fastfetch.execute([], "", ctx);
     expect(result.kind).toBe("text");
     const { entries } = result as {
@@ -106,11 +134,15 @@ describe("fastfetch", () => {
     expect(infoEntries.map((e) => e.text)).toEqual(INFO_LINES);
   });
 
-  it("keeps `content` as the composed side-by-side string regardless of `entries`' stacked shape", () => {
-    const ctx = makeTestContext();
-    const result = fastfetch.execute([], "", ctx);
-    const content = (result as { kind: "text"; content: string }).content;
-    expect(content).toBe(composeSideBySide(ART_LINES, INFO_LINES).join("\n"));
+  it("keeps `content` as the composed side-by-side string regardless of `entries`' shape (stacked or side-by-side)", () => {
+    const ctxNoPanel = makeTestContext();
+    const contentNoPanel = (fastfetch.execute([], "", ctxNoPanel) as { content: string }).content;
+    expect(contentNoPanel).toBe(composeSideBySide(ART_LINES, INFO_LINES).join("\n"));
+
+    const ctxWithPanel = makeTestContext({ hasActivePanel: true });
+    const contentWithPanel = (fastfetch.execute([], "", ctxWithPanel) as { content: string })
+      .content;
+    expect(contentWithPanel).toBe(composeSideBySide(ART_LINES, INFO_LINES).join("\n"));
   });
 });
 

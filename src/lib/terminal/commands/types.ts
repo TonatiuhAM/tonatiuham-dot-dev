@@ -42,6 +42,15 @@ export interface TerminalContext {
   // Session command history (most recent last) — consumed by future commands
   // needing recall (e.g. `history`, tab-completion), not by Phase 2 commands.
   history: readonly string[];
+  // Execution-time snapshot of "is a panel currently open," read fresh from
+  // live reducer state at each command dispatch (see useTerminal.ts's
+  // `submit`). Unlike the removed `isMobile` — a static device-capability
+  // flag decided once and cached, unable to react to a LATER-opened panel —
+  // this field is accurate for whichever moment the command actually runs:
+  // always `false` for fastfetch's auto-run at mount (no panel can be open
+  // yet at that point) and correctly `true` if the user manually re-types
+  // `fastfetch` while a panel is already open.
+  hasActivePanel?: boolean;
 }
 
 export interface Command {
