@@ -10,6 +10,17 @@
   --color-green: #9ece6a;
   --color-red: #f7768e;
   --color-dim: #565f89;
+  /* Distinct "surface/panel" tone (Tokyo Night's canonical panel-highlight
+     shade), deliberately lighter than BOTH --color-bg (#1a1b26) and
+     --color-bg-secondary (#1f2335) — those two are close enough to each
+     other, and --color-bg-secondary is itself already a color stop in the
+     body's own gutter gradient/blobs below, that using --color-bg-secondary
+     for the split-view panes (an earlier pass's choice) produced zero
+     visible contrast against the gutter in a live UAT screenshot: pane
+     background, gap, and gutter all read as one flat, undifferentiated
+     color. --color-surface exists specifically to give the panes a tone the
+     gutter never uses, so contrast is real and not incidental. */
+  --color-surface: #24283b;
   /* Low-alpha rgba() translations of the four accent hues above, used only by
      the desktop-only multi-blob body background (@media (min-width: 769px)
      block below). Kept as named custom properties — rather than inlining
@@ -689,48 +700,76 @@ body {
        border-radius/rounded corners, matching the proportions of the body's
        own 16px outer gutter padding above. */
     padding: 16px;
-    /* Opaque, visually distinct surface (--color-bg-secondary, #1f2335 — a
-       legitimately lighter shade already in the Tokyo Night palette, used
-       elsewhere in this file e.g. .chip-pill) instead of the flat
-       var(--color-bg) body base tone, so the floating window still reads as
-       separate from the body background behind it (the original complaint
-       that started this polish pass) without any transparency/compositing
-       dependency. This replaces an earlier semi-transparent
-       backdrop-filter: blur(...) (glassmorphism) attempt: live UAT on the
-       product owner's real machine (Linux, Hyprland/Wayland, Chrome) found
-       the blur never rendered at all — chrome://gpu confirmed hardware
-       acceleration (Compositing/Rasterization/WebGL) was broadly enabled,
-       so this is accepted as a known Chromium-on-Linux/Wayland
-       backdrop-filter rendering limitation, not pursued further. See
-       05-04-SUMMARY.md for the full writeup. */
-    background: var(--color-bg-secondary);
     border-radius: 12px;
+    /* No unconditional background here anymore (see the
+       :not(:has(.split-container)) rule below for why). Live UAT screenshot
+       confirmed the previous unconditional
+       background: var(--color-bg-secondary) on THIS rule applied in split
+       mode too, painting an opaque rectangle behind BOTH panes and their
+       gap — so the 12px gap in .split-container (below) showed
+       --color-bg-secondary through it, which is the exact same tone the
+       panes themselves used, i.e. zero visible gap. Height/padding/
+       border-radius stay here, unconditional, because those apply
+       identically in both solo and split modes — only background (and the
+       border added below) differ by mode, so only those two properties move
+       into the scoped rule. */
+  }
+
+  /* Solo-mode-only opaque surface + border. .terminal is shared by both solo
+     mode (no split-view active — it must look like the single floating
+     window itself) and split mode (where .split-container's two children
+     are the actual floating windows and .terminal must stay transparent so
+     the body's gutter gradient/blobs are visible through both the 16px
+     outer padding ring and the 12px inter-pane gap — see the comment below
+     .split-container). :has() is already relied on elsewhere in this file's
+     history for exactly this kind of mode-scoping, so this isn't a new
+     browser-support concern.
+     --color-surface (not --color-bg-secondary) plus a real 1px border:
+     after two rounds where a subtle-color-only distinction from the gutter
+     wasn't visually convincing, a solid border makes the window edge
+     unambiguous even under screenshot compression or an unfamiliar
+     monitor — belt-and-suspenders alongside the surface-tone contrast. */
+  .terminal:not(:has(.split-container)) {
+    background: var(--color-surface);
+    border: 1px solid var(--color-dim);
   }
 
   .pane--terminal {
     border-radius: 12px;
-    /* Same opaque distinct-surface treatment as .terminal above, for the
-       same reason — .split-container's gap (below) shows the body's
-       gradient/blob background through between the two panes instead of a
-       flat divider. See .terminal's comment above for the full
-       backdrop-filter removal rationale. */
-    background: var(--color-bg-secondary);
+    /* --color-surface (not --color-bg-secondary, see :root's comment) plus a
+       1px border — same belt-and-suspenders rationale as .terminal's solo
+       rule above: color contrast alone against the gutter wasn't
+       convincing enough in two prior live UAT rounds, so the pane's edge is
+       now also unambiguous via a real border regardless of monitor/
+       screenshot fidelity. */
+    background: var(--color-surface);
+    border: 1px solid var(--color-dim);
   }
 
   /* Overrides .panel-shell's shared/base background (used by both desktop
      and mobile) specifically for the desktop split-view pane —
      .panel-shell--mobile is deliberately left untouched: mobile keeps its
      existing solid/opaque full-bleed look, this is a desktop-only visual
-     pass. See .terminal's comment above for the full backdrop-filter
-     removal rationale. */
+     pass. Same --color-surface + border treatment as .pane--terminal above,
+     for the same reason (this pane is the other half of the same split, so
+     it must look like an equally distinct floating window). */
   .panel-shell:not(.panel-shell--mobile) {
     border-radius: 12px;
-    background: var(--color-bg-secondary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-dim);
   }
 
   .split-container {
     /* Replaces the old 1px .pane--terminal divider border (removed above)
-       with real breathing room between the two floating panes. */
+       with real breathing room between the two floating panes. This gap is
+       what actually proves the two panes are separate windows: .terminal
+       (this container's parent) is deliberately transparent in split mode
+       (see the :not(:has(.split-container)) rule above), so the body's own
+       gutter gradient/blobs — not a flat single-tone "frame" color — show
+       through this gap directly. A flat frame color risked looking like
+       zero contrast all over again (the exact bug this whole pass fixes);
+       the actual colorful gutter behind it is unambiguous regardless of how
+       close any two flat tones might end up looking. */
     gap: 12px;
   }
 
