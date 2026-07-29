@@ -33,7 +33,7 @@ export default function Terminal() {
     buildTree().then((root) => setVfs(new VFS(root, ["home", "tonatiuham"])));
   }, []);
 
-  const terminal = useTerminal(vfs, isMobile);
+  const terminal = useTerminal(vfs);
   const history = useCommandHistory(terminal.history);
 
   // Auto-runs `fastfetch` exactly once, the first time `vfs` transitions

@@ -34,7 +34,7 @@ export interface UseTerminalResult {
   appendCompletionCandidates: (candidates: string[]) => void;
 }
 
-export function useTerminal(vfs: VFS | null, isMobile: boolean): UseTerminalResult {
+export function useTerminal(vfs: VFS | null): UseTerminalResult {
   const [state, dispatch] = useReducer(terminalReducer, initialTerminalState);
 
   const submit = (input: string): void => {
@@ -68,7 +68,6 @@ export function useTerminal(vfs: VFS | null, isMobile: boolean): UseTerminalResu
       print: () => {},
       clear: () => dispatch({ type: "CLEAR" }),
       history: state.commandHistory,
-      isMobile,
     };
 
     const result = execute(parsed, ctx);
