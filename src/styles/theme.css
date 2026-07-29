@@ -192,13 +192,41 @@
    .terminal's `white-space: pre-wrap` above. This block art is a
    fixed-width character grid — wrapping it at the container edge would
    scramble the alignment into unreadable "block mush" (see .terminal's own
-   comment for the full explanation). Unconditional (not scoped to any
-   media query) because fastfetch renders this same "banner" variant on
-   both mobile and desktop; the existing `@media (max-width: 768px)` rule
-   for this same selector only tunes font-size/line-height, so it composes
-   cleanly with this white-space rule rather than conflicting with it. */
-.line-banner {
+   comment for the full explanation). That protection holds whenever the
+   banner has the full-width solo terminal to itself (desktop solo mode, and
+   every mobile render — mobile never mounts .split-container/.pane--terminal
+   at all, see Terminal.tsx's isMobile branch, so the `:not(:has(...))`
+   selector below matches unconditionally there too).
+
+   Round 8 UAT fix: once a desktop panel opens, the SAME non-wrapping banner
+   content now renders inside .pane--terminal's narrowed 55% split-view pane
+   instead of the full-width solo terminal — there is no longer room for the
+   ~137-char-wide row, and `pre`'s "never wrap" behavior means it silently
+   overflows and gets clipped by .pane--terminal's own overflow: hidden
+   (confirmed by live UAT screenshot: "Homelab packages: 4 (", "Building:
+   Certificaci", "Commands: Escribe 'he" all cut off mid-word). The fix is
+   `white-space: pre-wrap` specifically when the banner is inside a
+   split-view pane: `pre-wrap` preserves whitespace runs exactly like `pre`
+   does (so it does NOT reintroduce the original space-collapsing "block
+   mush" bug this rule was created to prevent) — its only difference from
+   `pre` is that it ALSO wraps at the container edge when a line doesn't fit,
+   which is exactly the graceful degradation live UAT asked for ("simule como
+   en las terminales reales").
+
+   Split into two selectors (rather than one unconditional rule) so
+   specificity naturally picks the right behavior per context: the
+   `:not(:has(.split-container))` selector is more specific than a bare
+   `.line-banner` and wins in solo mode; `.pane--terminal .line-banner` only
+   ever matches when the banner is actually rendered inside a narrowed split
+   pane. The existing `@media (max-width: 768px)` rule for this same
+   selector (below) only tunes font-size/line-height — it composes cleanly
+   with either branch here rather than conflicting. */
+.terminal:not(:has(.split-container)) .line-banner {
   white-space: pre;
+}
+
+.pane--terminal .line-banner {
+  white-space: pre-wrap;
 }
 
 .terminal-link {
@@ -500,7 +528,20 @@ body {
 .pane--terminal {
   display: flex;
   flex-direction: column;
-  flex: 0 0 55%;
+  /* calc(55% - 6px), not a bare 55% (round 8 UAT fix): fixed percentage
+     flex-basis values are computed against .split-container's full
+     content-box width and do NOT automatically shrink to accommodate that
+     container's `gap: 12px` (set below, in the @media (min-width: 769px)
+     block) — a well-known flexbox gotcha. 55% + 45% already sums to 100% of
+     the container width on its own; adding the 12px gap on top pushes the
+     combined footprint to 100% + 12px. Both panes carry flex-shrink: 0 (via
+     the `flex: 0 0 X%` shorthand), so neither can shrink to absorb that
+     overflow, and .split-container's own overflow: hidden clips whatever
+     doesn't fit — visible on the trailing/right edge per flexbox's default
+     layout order, matching the "se recorta del lado derecho" bug live UAT
+     reported. Subtracting half the gap (6px) from each pane's flex-basis
+     makes 55%+45%+12px sum back to exactly 100% again. */
+  flex: 0 0 calc(55% - 6px);
   min-width: 0;
   padding: 16px;
   overflow: hidden;
@@ -516,7 +557,9 @@ body {
 .panel-shell {
   display: flex;
   flex-direction: column;
-  flex: 0 0 45%;
+  /* calc(45% - 6px) — same flex-basis-vs-gap fix and rationale as
+     .pane--terminal's own flex-basis comment above (round 8 UAT fix). */
+  flex: 0 0 calc(45% - 6px);
   min-width: 0;
   padding: 16px;
   overflow: hidden;
