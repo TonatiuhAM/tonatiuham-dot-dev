@@ -187,46 +187,46 @@
   color: var(--color-green);
 }
 
-/* Re-asserts non-wrapping specifically for the fastfetch ASCII banner rows
-   (see fastfetch.ts's ART_LINES / the "banner" LineVariant), overriding
+/* Re-asserts non-wrapping for the fastfetch ASCII banner rows (see
+   fastfetch.ts's ART_LINES / the "banner" LineVariant), overriding
    .terminal's `white-space: pre-wrap` above. This block art is a
    fixed-width character grid — wrapping it at the container edge would
    scramble the alignment into unreadable "block mush" (see .terminal's own
-   comment for the full explanation). That protection holds whenever the
-   banner has the full-width solo terminal to itself (desktop solo mode, and
-   every mobile render — mobile never mounts .split-container/.pane--terminal
-   at all, see Terminal.tsx's isMobile branch, so the `:not(:has(...))`
-   selector below matches unconditionally there too).
+   comment for the full explanation).
 
-   Round 8 UAT fix: once a desktop panel opens, the SAME non-wrapping banner
-   content now renders inside .pane--terminal's narrowed 55% split-view pane
-   instead of the full-width solo terminal — there is no longer room for the
-   ~137-char-wide row, and `pre`'s "never wrap" behavior means it silently
-   overflows and gets clipped by .pane--terminal's own overflow: hidden
-   (confirmed by live UAT screenshot: "Homelab packages: 4 (", "Building:
-   Certificaci", "Commands: Escribe 'he" all cut off mid-word). The fix is
-   `white-space: pre-wrap` specifically when the banner is inside a
-   split-view pane: `pre-wrap` preserves whitespace runs exactly like `pre`
-   does (so it does NOT reintroduce the original space-collapsing "block
-   mush" bug this rule was created to prevent) — its only difference from
-   `pre` is that it ALSO wraps at the container edge when a line doesn't fit,
-   which is exactly the graceful degradation live UAT asked for ("simule como
-   en las terminales reales").
-
-   Split into two selectors (rather than one unconditional rule) so
-   specificity naturally picks the right behavior per context: the
-   `:not(:has(.split-container))` selector is more specific than a bare
-   `.line-banner` and wins in solo mode; `.pane--terminal .line-banner` only
-   ever matches when the banner is actually rendered inside a narrowed split
-   pane. The existing `@media (max-width: 768px)` rule for this same
-   selector (below) only tunes font-size/line-height — it composes cleanly
-   with either branch here rather than conflicting. */
-.terminal:not(:has(.split-container)) .line-banner {
+   fastfetch now ALWAYS emits its art rows and info rows as separate,
+   stacked entries (see fastfetch.ts) instead of composing them into one
+   wide row per line — ART_LINES alone is only ~77 characters, versus the
+   old side-by-side format's ~137 characters, so a single unconditional
+   `white-space: pre` is enough: it no longer needs a wider row to ever fit
+   inside a narrow split-view pane, because there's no longer a wide row to
+   begin with. The narrow-pane case (opening a panel shrinks .pane--terminal)
+   is instead handled by shrinking the art's font-size via a CSS container
+   query (see the `@container` rule below), not by wrapping it — wrapping a
+   character-grid art block still scrambles its alignment regardless of
+   container width, so shrinking is the only correct response to less
+   space. `.line-banner-info` (below) keeps its own `white-space: normal`
+   so the info block still wraps like ordinary prose in a narrow pane. */
+.line-banner {
   white-space: pre;
 }
 
-.pane--terminal .line-banner {
-  white-space: pre-wrap;
+/* fastfetch's system-info lines (see .line-banner above and fastfetch.ts's
+   "banner-info" LineVariant) always stack below the art block now,
+   regardless of container (full-width solo terminal, narrow split pane, or
+   mobile) — so this rule is intentionally unscoped by any media/container
+   query, unlike .line-banner-info's font-size (still mobile-only, see the
+   `@media (max-width: 768px)` block below; on desktop it inherits the
+   normal body size, which is already readable). Sets white-space: normal
+   explicitly rather than relying on `.terminal`'s own white-space (which is
+   `pre-wrap` — pre-wrap would already wrap these lines, but `normal`
+   additionally collapses whitespace runs, which is the correct behavior for
+   natural prose) — these are natural prose lines, not fixed-column art, so
+   wrapping is correct and is what guarantees this content never needs
+   horizontal scroll ("es un simulador de terminal"), on any container
+   width. */
+.line-banner-info {
+  white-space: normal;
 }
 
 .terminal-link {
@@ -677,9 +677,8 @@ body {
     font-size: 17px;
   }
 
-  /* Round 2 fix: the fastfetch ASCII banner was, at the time, up to 137
-     monospace characters wide (77-char art row + 2-char gap + up to 58-char
-     info line — see commands/core/fastfetch.ts's composeSideBySide) — far
+  /* Round 2 fix: the fastfetch ASCII banner's art rows (ART_LINES, ~77
+     monospace characters wide — see commands/core/fastfetch.ts) are far
      wider than any phone screen at a readable font-size. The user explicitly
      does not want to scroll to see it. Rather than force horizontal
      scrolling for what is decorative/informational content, scale it down
@@ -693,36 +692,21 @@ body {
      safety net in case this vw estimate isn't perfectly tuned on some
      device — not removed.
 
-     Round 4 update: on mobile, fastfetch.ts now tags ONLY the ART_LINES rows
-     (max 77 chars, not the full 137-char composed row) with this "banner"
-     variant — the info lines move to their own "banner-info" block below
-     (see .line-banner-info) instead of riding along on the same row at this
-     tiny scale. This rule's values are left untouched per explicit human
-     sign-off; only this comment is updated to describe current behavior. */
+     This mobile rule stays viewport-width (`vw`) based deliberately — mobile
+     never mounts .split-container/.pane--terminal, so there's no "container"
+     narrower than the viewport to query here. The desktop split-pane case
+     (see the `@container` rule further below, scoped to .pane--terminal) is
+     a different problem — the viewport doesn't shrink when a panel opens,
+     only the pane does — so it needs container-query (`cqw`) units instead,
+     not `vw`. Round 4 update: fastfetch.ts now always tags ONLY the
+     ART_LINES rows (not a wider composed row) with this "banner" variant —
+     the info lines are their own "banner-info" block (see .line-banner-info
+     below) instead of riding along on the same row at this tiny scale. This
+     rule's values are left untouched per explicit human sign-off; only this
+     comment is updated to describe current behavior. */
   .line-banner {
     font-size: clamp(7px, 1.12vw, 11px);
     line-height: 1.15;
-  }
-
-  /* Round 4 fix: the human tester liked the compact ASCII art staying
-     tiny (.line-banner above) but wanted the info block (OS/Host/Shell/
-     etc.) readable at normal size instead of squeezed beside the art —
-     fastfetch.ts now emits these as separate "banner-info" entries,
-     stacked below the art block on mobile only (see fastfetch.ts's
-     ctx.isMobile branch; this variant is never produced on desktop, so it
-     never needs a non-mobile counterpart rule). Sets white-space: normal
-     explicitly rather than relying on `.terminal`'s own white-space (which
-     is `pre-wrap` as of a later pass — pre-wrap would already wrap these
-     lines, but `normal` additionally collapses whitespace runs, which is
-     the correct behavior for natural prose) — these are natural prose
-     lines, not fixed-column art, so wrapping is correct and is what
-     guarantees this content never needs horizontal scroll ("es un
-     simulador de terminal").
-     Font-size intentionally NOT set here: it inherits the mobile body size
-     from this same media query, so tuning that value later keeps this in
-     sync automatically. */
-  .line-banner-info {
-    white-space: normal;
   }
 
   /* Round 2 fix: round 1's close button existed but was reported as
@@ -860,6 +844,13 @@ body {
        screenshot fidelity. */
     background: var(--color-surface);
     border: 1px solid var(--color-dim);
+    /* Establishes this pane as a CSS container query context for its own
+       rendered inline width (see the `@container` rule below). Only needed
+       here, not on .terminal itself: solo mode always has the full viewport
+       width available, so the fastfetch art never needs to shrink there —
+       only the split-view pane (opened by cmatrix/tetris, narrowing this
+       element to 55%) can get narrow enough to need it. */
+    container-type: inline-size;
   }
 
   /* Split-view terminal-pane focus indicator — same border-color-swap
@@ -872,6 +863,37 @@ body {
   .pane--terminal:focus-within {
     border-color: var(--color-cyan);
     border-width: 2px;
+  }
+
+  /* Round 9 UAT fix: opening a panel narrows .pane--terminal to 55% of the
+     split, but fastfetch's ASCII art (ART_LINES, ~77 monospace characters
+     wide — see commands/core/fastfetch.ts) was still sized for full-width
+     solo mode, so it wrapped mid-line/clipped instead of shrinking to fit.
+     fastfetch runs exactly once at page load, before any panel could
+     possibly be open — its execute() has no way to know at that moment
+     whether a panel will LATER open and narrow this pane, so this can't be
+     solved by branching on a device/mode flag at the point fastfetch's
+     output is generated (that was the old ctx.isMobile approach, flagged as
+     a kernel-purity leak in 05-REVIEW.md's WR-02 finding, and removed along
+     with this fix). A `@container` query is the right tool instead: unlike
+     `vw` (viewport width, fixed once at load and blind to panel state) or
+     `%`/`vw`-based JS measurement, `cqw` (container query width) is relative
+     to `.pane--terminal`'s OWN rendered width in real time — as declared by
+     `container-type: inline-size` above — so it reacts correctly whether the
+     pane is at full solo width, 55% split width, or anything in between,
+     with zero JS and zero re-computation on fastfetch's part. Math: ART_LINES
+     is ~77 characters at ~0.6em/char for JetBrains Mono, so the row is
+     roughly 46.2em wide; to keep it at ~90% of the container's width at any
+     given container size: 46.2 * F = 90cqw -> F ≈ 1.95cqw. This only ever
+     applies inside .pane--terminal (i.e. desktop split-view) — the mobile
+     `@media (max-width: 768px)` rule for .line-banner (further above) stays
+     `vw`-based on purpose, since mobile never mounts .pane--terminal at all
+     (see that rule's own comment for why `vw` is still correct there). */
+  @container (max-width: 900px) {
+    .line-banner {
+      font-size: clamp(6px, 1.95cqw, 16px);
+      line-height: 1.15;
+    }
   }
 
   /* Overrides .panel-shell's shared/base background (used by both desktop
