@@ -19,8 +19,20 @@
   /* Desktop floating-window active-border glow (Hyprland-inspired, screenshot-
      driven post-checkpoint deviation — see @media (min-width: 769px) block
      below and 05-04-SUMMARY.md). Centralized here so the three consumers
-     (.terminal, .pane--terminal, .panel-shell) stay in sync if tuned later. */
-  --focus-glow: 0 0 0 2px var(--color-cyan), 0 0 16px 2px rgba(125, 207, 255, 0.45);
+     (.terminal, .pane--terminal, .panel-shell) stay in sync if tuned later.
+     Uses filter: drop-shadow(...) rather than box-shadow, deliberately: a
+     box-shadow is clipped by the SAME element's own overflow: hidden (needed
+     on all three consumers to clip their rounded-corner content) — a live
+     product-owner UAT pass caught the glow being cut off on every edge
+     because of this. drop-shadow() operates on the element's final
+     composited pixels as a post-processing effect, so it is NOT clipped by
+     the element's own overflow. drop-shadow() has no spread-radius
+     parameter (unlike box-shadow), so this stacks three drop-shadow()
+     functions to approximate the old "solid 2px ring + soft 16px blur"
+     look: two tight ones for the crisp ring, one soft/wide one for the
+     outer glow. See 05-04-SUMMARY.md for the full bug writeup. */
+  --focus-glow-filter: drop-shadow(0 0 1px var(--color-cyan)) drop-shadow(0 0 3px var(--color-cyan))
+    drop-shadow(0 0 14px rgba(125, 207, 255, 0.5));
 }
 
 /* Self-hosted JetBrains Mono — font-display: block (not swap) prevents the
@@ -401,13 +413,24 @@ body {
 
 /* Panel shell (Plan 05-04, D-10) — desktop 55/45 split: .split-container is
    a row-flex sitting inside .terminal's existing flex-column context,
-   matching .terminal-output's own min-height: 0 overflow-trap fix. */
+   matching .terminal-output's own min-height: 0 overflow-trap fix.
+   overflow: visible (not hidden) — this container doesn't need to clip
+   anything itself, each pane (.pane--terminal/.panel-shell) already clips
+   its own content via its own overflow: hidden. Keeping this ancestor's
+   overflow: hidden was clipping the panes' focus-glow drop-shadow output:
+   drop-shadow() ignores the glowing element's OWN overflow, but it does NOT
+   ignore an ANCESTOR's overflow — see :root's --focus-glow-filter comment
+   and 05-04-SUMMARY.md. This rule is desktop-only in effect
+   (.split-container never mounts on mobile — see Terminal.tsx's isMobile
+   branch), so this changes unconditionally rather than needing a
+   media-query override, matching the precedent already set by
+   .pane--terminal's border-right removal below. */
 .split-container {
   display: flex;
   flex-direction: row;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* 55% terminal pane — locked, non-adjustable split per UI-SPEC. The divider
@@ -620,23 +643,52 @@ body {
     /* Shrinks to fit exactly inside the new 16px top + 16px bottom body
        padding (32px total) so no page-level scroll is introduced. */
     height: calc(100dvh - 32px);
-    /* Was transparent/inherited before this pass — needs to read as a
-       solid floating surface against the body's radial-gradient background,
-       which is now visible around it instead of hidden edge-to-edge. */
-    background: var(--color-bg);
+    /* Flat 16px on every side, replacing the mobile-shared asymmetric
+       padding formula (which grows the bottom edge by --keyboard-inset for
+       virtual-keyboard avoidance) — desktop never triggers a virtual
+       keyboard, so that formula is a mobile-only concern and dropping it
+       here doesn't touch the base rule mobile still uses. The extra
+       clearance (vs. the base rule's 8px vertical) gives the focus-glow
+       drop-shadow's blur radius room to fully render before hitting this
+       element's own overflow: hidden boundary. */
+    padding: 16px;
+    /* Semi-transparent + backdrop-filter blur (glassmorphism) — restores
+       diseno-general.md's "Estética visual" spec ("Fondo semi-transparente
+       con efecto blur (estética glassmorphism, coherente con blur real de
+       Hyprland)"), which had only ever been half-implemented as the inert
+       body-level blur(0px) placeholder above. Was a fully opaque
+       var(--color-bg) before this pass, which a live UAT pass flagged as
+       reading flat/indistinguishable from the body background now that the
+       body's gradient is visible around it (see the outer body padding
+       above). 0.72 alpha keeps the backdrop dark enough that terminal text
+       stays fully legible on top. -webkit- prefix required for Safari. */
+    background: rgba(26, 27, 38, 0.72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-radius: 12px;
   }
 
   .pane--terminal {
     border-radius: 12px;
-    /* Matches .panel-shell's existing solid background so the two split
-       panes read as two distinct floating windows, with .split-container's
-       gap (below) showing the body's gradient through between them. */
-    background: var(--color-bg);
+    /* Same glassmorphism treatment as .terminal above, for the same reason
+       (flat/opaque panes read as indistinguishable from the background) —
+       .split-container's gap (below) shows the body's blurred gradient
+       through between the two panes instead of a flat divider. */
+    background: rgba(26, 27, 38, 0.72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
+  /* Overrides .panel-shell's shared/base opaque background (used by both
+     desktop and mobile) specifically for the desktop split-view pane —
+     .panel-shell--mobile is deliberately left untouched: mobile keeps its
+     existing solid/opaque full-bleed look, this is a desktop-only visual
+     pass. */
   .panel-shell:not(.panel-shell--mobile) {
     border-radius: 12px;
+    background: rgba(26, 27, 38, 0.72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   .split-container {
@@ -647,13 +699,18 @@ body {
 
   /* Outer glow, Hyprland active-window-border style — replaces the old
      inset ring. An inset ring reads as a flat highlight; an outer glow with
-     a soft blur reads as a floating window's active border. */
+     a soft blur reads as a floating window's active border.
+     filter: drop-shadow(...) rather than box-shadow — see :root's
+     --focus-glow-filter comment for why box-shadow was clipped on every
+     edge by this element's own overflow: hidden (needed to clip rounded
+     content) plus .split-container's overflow (now overflow: visible,
+     above, specifically to stop clipping this). */
   .pane--terminal:focus-within {
-    box-shadow: var(--focus-glow);
+    filter: var(--focus-glow-filter);
   }
 
   .panel-shell:not(.panel-shell--mobile):focus {
-    box-shadow: var(--focus-glow);
+    filter: var(--focus-glow-filter);
   }
 
   /* Solo/single-pane case (no split, no pager currently open): the terminal
@@ -668,8 +725,10 @@ body {
      visible: solo .terminal, OR whichever of .pane--terminal/.panel-shell
      currently has focus during a split — never both, never neither. The
      pager gets no glow rule of its own: it's a single full-screen overlay
-     with no focus-switching concept, so it doesn't need one. */
+     with no focus-switching concept, so it doesn't need one.
+     filter: drop-shadow(...) rather than box-shadow — same clipping reason
+     as the two rules above; .terminal has its own overflow: hidden. */
   .terminal:focus-within:not(:has(.split-container)):not(:has(.pager)) {
-    box-shadow: var(--focus-glow);
+    filter: var(--focus-glow-filter);
   }
 }
