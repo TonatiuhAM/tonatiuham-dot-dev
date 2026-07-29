@@ -16,12 +16,15 @@
      rgba() literals at each call site — so the desktop background stays
      provably derived from (never drifts from) the same four Tokyo Night
      accents already defined above; there is exactly one place to retune the
-     blob intensity. See that media query's body rule for the root cause this
-     fixes: a live UAT pass confirmed backdrop-filter: blur(16px) on
-     .terminal/.pane--terminal/.panel-shell produced ZERO visible effect,
-     because the body background it was blurring (line ~260) was a
-     near-uniform two-color gradient with nothing textured for blur to
-     reveal — these soft color blobs give it that texture. */
+     blob intensity. Originally added to give a backdrop-filter blur on the
+     split-view panes something textured to reveal — that blur was later
+     removed entirely (it never rendered reliably on the product owner's
+     real Linux/Wayland/Chrome setup; see the panes' background comment in
+     that same media query and 05-04-SUMMARY.md), but these blobs remain a
+     legitimate visual improvement on their own: they add real color
+     variation to the outer body "gutter" margin around the floating
+     terminal window, which is genuinely visible now that the panes have
+     their own opaque background. */
   --color-blue-soft: rgba(122, 162, 247, 0.3);
   --color-purple-soft: rgba(187, 154, 247, 0.28);
   --color-cyan-soft: rgba(125, 207, 255, 0.22);
@@ -32,23 +35,6 @@
      property always has a value even before that hook's first write (e.g.
      desktop, or a WebView without the visualViewport API). */
   --keyboard-inset: 0px;
-  /* Desktop floating-window active-border glow (Hyprland-inspired, screenshot-
-     driven post-checkpoint deviation — see @media (min-width: 769px) block
-     below and 05-04-SUMMARY.md). Centralized here so the three consumers
-     (.terminal, .pane--terminal, .panel-shell) stay in sync if tuned later.
-     Uses filter: drop-shadow(...) rather than box-shadow, deliberately: a
-     box-shadow is clipped by the SAME element's own overflow: hidden (needed
-     on all three consumers to clip their rounded-corner content) — a live
-     product-owner UAT pass caught the glow being cut off on every edge
-     because of this. drop-shadow() operates on the element's final
-     composited pixels as a post-processing effect, so it is NOT clipped by
-     the element's own overflow. drop-shadow() has no spread-radius
-     parameter (unlike box-shadow), so this stacks three drop-shadow()
-     functions to approximate the old "solid 2px ring + soft 16px blur"
-     look: two tight ones for the crisp ring, one soft/wide one for the
-     outer glow. See 05-04-SUMMARY.md for the full bug writeup. */
-  --focus-glow-filter: drop-shadow(0 0 1px var(--color-cyan)) drop-shadow(0 0 3px var(--color-cyan))
-    drop-shadow(0 0 14px rgba(125, 207, 255, 0.5));
 }
 
 /* Self-hosted JetBrains Mono — font-display: block (not swap) prevents the
@@ -430,13 +416,15 @@ body {
 /* Panel shell (Plan 05-04, D-10) — desktop 55/45 split: .split-container is
    a row-flex sitting inside .terminal's existing flex-column context,
    matching .terminal-output's own min-height: 0 overflow-trap fix.
-   overflow: visible (not hidden) — this container doesn't need to clip
-   anything itself, each pane (.pane--terminal/.panel-shell) already clips
-   its own content via its own overflow: hidden. Keeping this ancestor's
-   overflow: hidden was clipping the panes' focus-glow drop-shadow output:
-   drop-shadow() ignores the glowing element's OWN overflow, but it does NOT
-   ignore an ANCESTOR's overflow — see :root's --focus-glow-filter comment
-   and 05-04-SUMMARY.md. This rule is desktop-only in effect
+   overflow: hidden — this container doesn't need to show anything past its
+   own bounds; each pane (.pane--terminal/.panel-shell) already clips its
+   own content via its own overflow: hidden. (A prior pass temporarily
+   switched this to overflow: visible to give a focus-glow drop-shadow room
+   to render past this ancestor's bounds — that glow effect was removed
+   after live UAT on the product owner's real machine found it undesirable
+   in practice, see the @media (min-width: 769px) block below and
+   05-04-SUMMARY.md, so there is no longer anything that needs this
+   ancestor's overflow to be visible.) This rule is desktop-only in effect
    (.split-container never mounts on mobile — see Terminal.tsx's isMobile
    branch), so this changes unconditionally rather than needing a
    media-query override, matching the precedent already set by
@@ -446,7 +434,7 @@ body {
   flex-direction: row;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: visible;
+  overflow: hidden;
 }
 
 /* 55% terminal pane — locked, non-adjustable split per UI-SPEC. The divider
@@ -469,8 +457,9 @@ body {
 /* 45% panel pane. touch-action: none is scoped to this element only (never
    global) per RESEARCH.md's explicit warning, so the swipe-close gesture's
    native touchmove listener can suppress the browser's pull-to-refresh.
-   outline: none because the focus-ring rule below replaces the browser
-   default. */
+   outline: none suppresses the browser's default focus outline; no
+   replacement focus indicator is drawn (an earlier Hyprland-style glow was
+   removed after live UAT — see the comment below .panel-shell). */
 .panel-shell {
   display: flex;
   flex-direction: column;
@@ -483,12 +472,15 @@ body {
   background: var(--color-bg);
 }
 
-/* Focus ring scoped to desktop-split mode only, per UI-SPEC explicitly
-   limiting the ring to "the desktop 55/45 split" — the mobile full-view
-   variant never shows it. The actual box-shadow value now lives in the
-   @media (min-width: 769px) block below (outer glow instead of inset ring,
-   see that block's comment) — kept out of this base rule entirely so no
-   focus ring of any kind is defined outside the desktop query. */
+/* No focus-ring/glow styling is defined for the split-view panes (base rule
+   or @media (min-width: 769px) block below). An earlier pass added a
+   Hyprland-style outer glow on whichever pane had focus; live UAT on the
+   product owner's real machine found the effect undesirable in practice
+   once actually seen ("cuando tienes seleccionada una de las terminales
+   esta como que 'brilla', eso no debe de suceder") and it was removed
+   entirely — see 05-04-SUMMARY.md for the full writeup. This reverses an
+   earlier explicit request for the same glow; real usage feedback
+   overrides the earlier untested spec preference. */
 
 /* Mobile full-view replacement — matches .pager's own height: 100dvh
    full-screen-takeover precedent. position: relative anchors the
@@ -653,26 +645,29 @@ body {
        don't have a meaningful safe-area inset in practice, but the
        env() call is kept rather than dropped. */
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom)) 16px;
-    /* Multi-blob colorful backdrop, desktop-only — this is the direct fix
-       for a live UAT finding: the panes' backdrop-filter: blur(...) below
-       produced no perceptible visual effect at all against the base body
-       rule's background-image (a single, near-uniform, low-contrast
-       two-color radial gradient — see that rule above). Blurring an
-       already-uniform gradient looks identical to not blurring it; there
-       was nothing textured behind the glass for the blur to reveal. These
-       four soft, low-alpha radial gradients (one per Tokyo Night accent —
-       see --color-*-soft in :root) layer BEFORE the original base gradient
-       in the list, so the base gradient still shows through as the
-       coherent dark foundation while the blobs add real color variation
-       for backdrop-filter to blur into visible soft shapes (the reference
-       aesthetic: blurred wallpaper, not a flat tint). Alpha values are
-       deliberately low (0.18-0.3) — this backdrop must read as a subtle
-       ambient glow behind the floating panes, not compete with them as the
-       visual focus. No wallpaper image asset is introduced here (that
-       remains explicitly out of scope per diseno-general.md's Estética
-       visual section, deferred to a future phase with a real asset +
-       hosting decision) — this is a CSS-only enrichment of the existing
-       gradient background using colors already in the palette. */
+    /* Multi-blob colorful backdrop, desktop-only. Originally added as one
+       half of a fix for a live UAT finding that the panes'
+       backdrop-filter: blur(...) produced no perceptible effect against the
+       base body rule's near-uniform, low-contrast two-color radial
+       gradient — that backdrop-filter blur has since been removed entirely
+       from the panes (see .terminal's background comment below;
+       05-04-SUMMARY.md has the full writeup), so these blobs are no longer
+       "texture for a blur to reveal." They are kept on their own merits:
+       these four soft, low-alpha radial gradients (one per Tokyo Night
+       accent — see --color-*-soft in :root) layer BEFORE the original base
+       gradient in the list, so the base gradient still shows through as the
+       coherent dark foundation while the blobs add real, directly-visible
+       color variation to the outer gutter margin around the floating
+       terminal window — a genuine visual improvement over the flat gradient
+       that was there before, confirmed working correctly in the same live
+       UAT pass. Alpha values are deliberately low (0.18-0.3) — this
+       backdrop must read as a subtle ambient glow behind the floating
+       panes, not compete with them as the visual focus. No wallpaper image
+       asset is introduced here (that remains explicitly out of scope per
+       diseno-general.md's Estética visual section, deferred to a future
+       phase with a real asset + hosting decision) — this is a CSS-only
+       enrichment of the existing gradient background using colors already
+       in the palette. */
     background-image:
       radial-gradient(circle at 15% 20%, var(--color-blue-soft), transparent 40%),
       radial-gradient(circle at 85% 15%, var(--color-purple-soft), transparent 45%),
@@ -689,65 +684,48 @@ body {
        padding formula (which grows the bottom edge by --keyboard-inset for
        virtual-keyboard avoidance) — desktop never triggers a virtual
        keyboard, so that formula is a mobile-only concern and dropping it
-       here doesn't touch the base rule mobile still uses. The extra
-       clearance (vs. the base rule's 8px vertical) gives the focus-glow
-       drop-shadow's blur radius room to fully render before hitting this
-       element's own overflow: hidden boundary. */
+       here doesn't touch the base rule mobile still uses. Also gives the
+       floating window consistent breathing room against its own
+       border-radius/rounded corners, matching the proportions of the body's
+       own 16px outer gutter padding above. */
     padding: 16px;
-    /* Semi-transparent + backdrop-filter blur (glassmorphism) — restores
-       diseno-general.md's "Estética visual" spec ("Fondo semi-transparente
-       con efecto blur (estética glassmorphism, coherente con blur real de
-       Hyprland)"), which had only ever been half-implemented as the inert
-       body-level blur(0px) placeholder above. Was a fully opaque
-       var(--color-bg) before an earlier pass, which a live UAT pass flagged
-       as reading flat/indistinguishable from the body background now that
-       the body's gradient is visible around it (see the outer body padding
-       above). That earlier pass then set blur(16px) at 0.72 alpha — but a
-       second live UAT pass (explicit diagnostic question, not a guess)
-       confirmed THAT produced literally zero perceptible blur on either
-       pane, focused or not. Root cause: the body background being blurred
-       was still just a near-uniform two-color gradient with nothing
-       textured to reveal (see the body rule's own background-image comment
-       above for the actual fix on that side). blur(28px) here is the other
-       half of that fix — a noticeably softer/dreamier radius matching the
-       reference aesthetic — paired with a lower 0.6 alpha so more of the
-       now-colorful blurred backdrop actually bleeds through and is visible;
-       0.6 is a deliberate floor, not an arbitrary tweak — it's the lowest
-       alpha judged to still keep terminal text comfortably legible against
-       the dark base tint while sitting on top of an active blurred colorful
-       background. -webkit- prefix required for Safari. */
-    background: rgba(26, 27, 38, 0.6);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
+    /* Opaque, visually distinct surface (--color-bg-secondary, #1f2335 — a
+       legitimately lighter shade already in the Tokyo Night palette, used
+       elsewhere in this file e.g. .chip-pill) instead of the flat
+       var(--color-bg) body base tone, so the floating window still reads as
+       separate from the body background behind it (the original complaint
+       that started this polish pass) without any transparency/compositing
+       dependency. This replaces an earlier semi-transparent
+       backdrop-filter: blur(...) (glassmorphism) attempt: live UAT on the
+       product owner's real machine (Linux, Hyprland/Wayland, Chrome) found
+       the blur never rendered at all — chrome://gpu confirmed hardware
+       acceleration (Compositing/Rasterization/WebGL) was broadly enabled,
+       so this is accepted as a known Chromium-on-Linux/Wayland
+       backdrop-filter rendering limitation, not pursued further. See
+       05-04-SUMMARY.md for the full writeup. */
+    background: var(--color-bg-secondary);
     border-radius: 12px;
   }
 
   .pane--terminal {
     border-radius: 12px;
-    /* Same glassmorphism treatment as .terminal above, for the same reason
-       (flat/opaque panes read as indistinguishable from the background) —
-       .split-container's gap (below) shows the body's blurred, now-colorful
-       gradient through between the two panes instead of a flat divider.
-       blur(28px)/0.6 alpha values match .terminal's — see that rule's
-       comment for the full root-cause writeup (UAT-confirmed zero visible
-       blur at the old blur(16px)/0.72 values, fixed by richer body
-       background + these tuned values together). */
-    background: rgba(26, 27, 38, 0.6);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
+    /* Same opaque distinct-surface treatment as .terminal above, for the
+       same reason — .split-container's gap (below) shows the body's
+       gradient/blob background through between the two panes instead of a
+       flat divider. See .terminal's comment above for the full
+       backdrop-filter removal rationale. */
+    background: var(--color-bg-secondary);
   }
 
-  /* Overrides .panel-shell's shared/base opaque background (used by both
-     desktop and mobile) specifically for the desktop split-view pane —
+  /* Overrides .panel-shell's shared/base background (used by both desktop
+     and mobile) specifically for the desktop split-view pane —
      .panel-shell--mobile is deliberately left untouched: mobile keeps its
      existing solid/opaque full-bleed look, this is a desktop-only visual
-     pass. blur(28px)/0.6 alpha values match .terminal/.pane--terminal above
-     — see .terminal's comment for the full root-cause writeup. */
+     pass. See .terminal's comment above for the full backdrop-filter
+     removal rationale. */
   .panel-shell:not(.panel-shell--mobile) {
     border-radius: 12px;
-    background: rgba(26, 27, 38, 0.6);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
+    background: var(--color-bg-secondary);
   }
 
   .split-container {
@@ -756,38 +734,12 @@ body {
     gap: 12px;
   }
 
-  /* Outer glow, Hyprland active-window-border style — replaces the old
-     inset ring. An inset ring reads as a flat highlight; an outer glow with
-     a soft blur reads as a floating window's active border.
-     filter: drop-shadow(...) rather than box-shadow — see :root's
-     --focus-glow-filter comment for why box-shadow was clipped on every
-     edge by this element's own overflow: hidden (needed to clip rounded
-     content) plus .split-container's overflow (now overflow: visible,
-     above, specifically to stop clipping this). */
-  .pane--terminal:focus-within {
-    filter: var(--focus-glow-filter);
-  }
-
-  .panel-shell:not(.panel-shell--mobile):focus {
-    filter: var(--focus-glow-filter);
-  }
-
-  /* Solo/single-pane case (no split, no pager currently open): the terminal
-     itself glows, "always glowing, even if there's only one" (Hyprland
-     style). Excluded via :has() whenever .terminal contains a
-     .split-container or .pager descendant — both TerminalOutput/
-     TerminalPrompt/ChipBar (solo mode) AND .pane--terminal/.panel-shell
-     (split mode) AND .pager (pager mode) are all descendants of .terminal
-     (Terminal.tsx), so without this exclusion a solo-glow rule on .terminal
-     itself would ALSO incorrectly fire during split/pager mode, producing
-     two nested glowing borders at once. With it, exactly one glow is ever
-     visible: solo .terminal, OR whichever of .pane--terminal/.panel-shell
-     currently has focus during a split — never both, never neither. The
-     pager gets no glow rule of its own: it's a single full-screen overlay
-     with no focus-switching concept, so it doesn't need one.
-     filter: drop-shadow(...) rather than box-shadow — same clipping reason
-     as the two rules above; .terminal has its own overflow: hidden. */
-  .terminal:focus-within:not(:has(.split-container)):not(:has(.pager)) {
-    filter: var(--focus-glow-filter);
-  }
+  /* No focus-triggered glow/box-shadow/filter is applied to .pane--terminal,
+     .panel-shell, or .terminal here. An earlier pass added a Hyprland-style
+     outer glow (drop-shadow filter) on whichever pane had keyboard focus —
+     live UAT on the product owner's real machine found it undesirable once
+     actually seen in practice and it was removed entirely, reversing an
+     earlier explicit request for the same effect. Real usage feedback
+     overrides the earlier untested spec preference. See 05-04-SUMMARY.md
+     for the full writeup. */
 }
