@@ -238,3 +238,33 @@ The human product owner live-tested the "distinct surface color + border" pass a
 **Note:** Same visual-verification limitation as every other CSS-only change in this phase — no browser/visual regression tooling available to the executor. None of these four fixes have been visually confirmed and all need a human live check before being considered done. This is round 7 of live UAT on this same desktop split-view visual feature; per the user's explicit ask, this pass addressed all four reported issues together rather than partially.
 
 **Commits:** `2e76f83` (fix, CSS change), plus this SUMMARY update (docs).
+
+---
+
+## Post-checkpoint bugfixes: flex-basis/gap overflow root-caused, banner wraps in narrow pane (2026-07-28) — round 8
+
+The human product owner live-tested round 7's fixes (`2e76f83`, above) and, via a screenshot, reported two remaining bugs, both precisely root-caused before this pass began (not guesswork).
+
+**1. Right-edge clipping was still happening — a second, distinct cause from round 7's `box-sizing` fix.** Round 7 fixed one source of overflow (the 1px border not being absorbed by `box-sizing: border-box`), but a second, independent overflow source remained: `.pane--terminal`'s `flex: 0 0 55%` and `.panel-shell`'s `flex: 0 0 45%` are fixed percentage flex-basis values, and `.split-container`'s `gap: 12px` (set inside `@media (min-width: 769px)`) is a real CSS flexbox gotcha — fixed percentage flex-basis values are computed against the flex container's full content-box width and do **not** automatically shrink to accommodate `gap`. 55% + 45% already equals 100% of the container width on its own; adding the 12px gap on top pushes the combined footprint to 100% + 12px. Both panes carry `flex-shrink: 0` (via the `flex: 0 0 X%` shorthand), so neither pane can shrink to absorb the extra 12px, and `.split-container`'s own `overflow: hidden` clips whatever doesn't fit — visible on the trailing/right edge per flexbox's default layout order, exactly matching the screenshot.
+
+**Fix:** use `calc()` to subtract the gap's proportional contribution from each pane's flex-basis, so the two panes plus the gap sum back to exactly 100% of the container width. With one 12px gap split evenly between the two panes: `.pane--terminal`'s `flex: 0 0 55%` became `flex: 0 0 calc(55% - 6px)`, and `.panel-shell`'s `flex: 0 0 45%` became `flex: 0 0 calc(45% - 6px)`. Edited in place in the base/shared rules (not the media query) — the 55/45 split is a locked spec value that only ever renders in desktop split mode anyway (per `Terminal.tsx`'s `isMobile` branch), matching the existing precedent of other `.pane--terminal`/`.panel-shell` properties (e.g. `box-sizing: border-box` from round 7) being edited unconditionally in this file.
+
+**2. The fastfetch banner clipped mid-word inside the narrowed split-view pane.** `.line-banner`'s `white-space: pre` (added round 7 to protect the ASCII block-art character grid from `.terminal`'s new `pre-wrap` default) works correctly when `.terminal` is full-width (solo mode — plenty of room for the ~137-char-wide banner row). But once a panel opens and the terminal narrows to its 55% split-view pane, that same non-wrapping banner content is now far too wide for the pane and gets visually clipped — confirmed by the screenshot: "Homelab packages: 4 (", "Building: Certificaci", "Commands: Escribe 'he" all cut off mid-word. The product owner explicitly wants this to behave like a real terminal: wrap to the next line instead of being cut off, specifically once the pane has narrowed.
+
+**Fix:** made `.line-banner`'s `white-space` context-dependent via CSS descendant selectors, replacing the single unconditional round-7 rule with two more specific ones:
+```css
+.terminal:not(:has(.split-container)) .line-banner {
+  white-space: pre;
+}
+
+.pane--terminal .line-banner {
+  white-space: pre-wrap;
+}
+```
+`pre-wrap` preserves whitespace runs exactly like `pre` does (no space-collapsing "block mush" regression — the original bug `.line-banner: pre` was created to prevent) — its only difference from `pre` is that it additionally wraps a line at the container edge when it doesn't fit, which is exactly the graceful degradation requested. The `:not(:has(.split-container))` selector is more specific than a bare `.line-banner` and correctly wins in solo mode; `.pane--terminal .line-banner` only ever matches when the banner is actually rendered inside a narrowed split pane. Confirmed by reading `Terminal.tsx` and `fastfetch.ts` (not assumed) that mobile never hits the `.pane--terminal .line-banner` selector at all: mobile's `isMobile` branch in `Terminal.tsx` always renders `<PanelShell>` as a full-view replacement instead of the desktop `.split-container`/`.pane--terminal` split, so `.pane--terminal` never mounts on mobile; and mobile's fastfetch banner uses a completely separate rendering path (`fastfetch.ts`'s `ctx.isMobile` branch emits `"banner"` (art-only, `ART_LINES`) and `"banner-info"` (already-wrapping prose, `INFO_LINES`) as two separate stacked blocks, rather than desktop's single combined `"banner"` row) — so mobile's existing `@media (max-width: 768px)` `.line-banner { font-size: clamp(...); line-height: 1.15; }` sizing rule (no `white-space`) composes unaffected with the mode-scoped rules above.
+
+**Verification:** `npm test` — 284/284 passing, no test file changes needed (CSS-only). `npm run build` — succeeds, no new errors.
+
+**Note:** Same visual-verification limitation as every other CSS-only change in this phase — no browser/visual regression tooling available to the executor. Neither of these two fixes has been visually confirmed and both need a human live check before being considered done. This is round 8 of live UAT on this same desktop split-view visual feature; both bugs were precisely root-caused ahead of time before this pass, not diagnosed speculatively.
+
+**Commits:** `8e08b9c` (fix, CSS change), plus this SUMMARY update (docs).
