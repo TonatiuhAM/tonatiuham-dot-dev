@@ -21,6 +21,11 @@ describe("scheduleFrames", () => {
 
     scheduleFrames(frames, dispatchFrame, 100);
 
+    // Frame 0 is scheduled with a 0ms delay (fires "immediately" once the
+    // fake-timer queue is flushed to t=0) rather than called synchronously —
+    // this keeps every frame's dispatch going through the same setTimeout
+    // mechanism instead of special-casing the first one.
+    vi.advanceTimersByTime(0);
     expect(dispatchFrame).toHaveBeenCalledTimes(1);
     expect(dispatchFrame).toHaveBeenNthCalledWith(1, frames[0]);
 

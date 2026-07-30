@@ -17,6 +17,7 @@ import {
   type PagerData,
   type PanelData,
 } from "./terminalReducer";
+import { scheduleFrames } from "./scheduleFrames";
 
 export interface UseTerminalResult {
   lines: OutputLine[];
@@ -83,6 +84,13 @@ export function useTerminal(vfs: VFS | null): UseTerminalResult {
     }
     if (result.kind === "panel") {
       dispatch({ type: "OPEN_PANEL", panel: { panelType: result.panelType } });
+      return;
+    }
+    // Generic frames-check (D-06's animation mechanism) — any command
+    // returning `frames` (e.g. sl's train) gets timed scrollback appends
+    // instead of the normal single-shot APPEND_LINES below; not sl-specific.
+    if (result.kind === "text" && result.frames && result.frames.length > 0) {
+      scheduleFrames(result.frames, (lines) => dispatch({ type: "APPEND_LINES", lines }));
       return;
     }
     const lines = commandResultToLines(result);
