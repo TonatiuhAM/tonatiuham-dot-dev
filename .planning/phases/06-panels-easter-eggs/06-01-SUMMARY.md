@@ -136,6 +136,10 @@ None - no external service configuration required.
 - `cat.ts`'s `ATTRIBUTION` table is a clear extension point for any future decorative executable node.
 - Sibling plans 06-02/03/04/05 (panels, `sl`/`cowsay`/`sudo` easter eggs, etc.) are unaffected by this plan's changes — no shared files were touched outside `build-tree.ts`, `ls.ts`, `cat.ts`, and their tests/fixtures.
 
+## Self-Check: PASSED
+
+All 5 trap files, both modified/created source files, and the 4 task/summary commits (`bd5df57`, `7177213`, `d4bda50`, `e167b02`) verified present on disk and in `git log`. Full suite: 291/291 tests passing, `npx tsc --noEmit` and `npx astro check` both clean (0 errors).
+
 ---
 *Phase: 06-panels-easter-eggs*
 *Completed: 2026-07-30*
