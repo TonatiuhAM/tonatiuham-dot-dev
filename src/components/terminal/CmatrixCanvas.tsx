@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { computeFontSize, createMatrixRainState, paintMatrixRain, tickMatrixRain, type MatrixRainState } from "./matrixRain";
 import { useIsMobile } from "./hooks/useIsMobile";
 
-// D-01: throttles both the logical tick AND the paint to ~10/sec, mirroring
+// D-01: throttles both the logical tick AND the paint to ~16-17/sec, mirroring
 // TetrisCanvas.tsx's STEP_INTERVAL_MS/lastStepRef pattern. Unlike
 // TetrisCanvas.tsx's paintBoard (a full idempotent redraw safe to call every
 // rAF frame), paintMatrixRain's translucent fillRect fade is NOT idempotent —
@@ -14,7 +14,7 @@ import { useIsMobile } from "./hooks/useIsMobile";
 // re-darkening the same static frame between logical ticks, producing a
 // flicker-to-black-then-flash artifact instead of a smooth slowdown. So both
 // calls must live behind the same gate here, not just the tick.
-const TICK_INTERVAL_MS = 100;
+const TICK_INTERVAL_MS = 60;
 
 export default function CmatrixCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
