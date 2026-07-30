@@ -1,23 +1,15 @@
 // The panel-shell overlay wrapping cmatrix/tetris (D-10) — desktop renders
 // as the right-hand 45% pane of a 55/45 split (Terminal.tsx owns the
 // left/right layout), mobile renders as a full-view replacement of the
-// terminal. Real content (the actual matrix rain / tetris game) is Phase
-// 6's job; this plan only builds the shell mechanic around a locked
-// placeholder body.
+// terminal. Both panel types now render real content (Plan 06-03's
+// CmatrixCanvas, Plan 06-05's TetrisCanvas) — no placeholder body remains.
 import { useEffect, useMemo, useRef } from "react";
 import type { PanelData } from "./hooks/terminalReducer";
 import { usePanelKeys } from "./hooks/usePanelKeys";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { computeSwipeClose } from "./computeSwipeClose";
 import CmatrixCanvas from "./CmatrixCanvas";
-
-// Locked verbatim from 05-UI-SPEC.md's Copywriting Contract — do not
-// paraphrase. `cmatrix`'s entry is gone: Plan 06-03 replaces it with a real
-// <CmatrixCanvas/> render below. `tetris` stays a placeholder until Plan
-// 06-05 replaces it with the real self-playing bot.
-const PLACEHOLDER_BODY: Record<"tetris", string> = {
-  tetris: "tetris: el juego real llega en la Fase 6, todavia no hay nada que ver aqui",
-};
+import TetrisCanvas from "./TetrisCanvas";
 
 export default function PanelShell({
   state,
@@ -101,7 +93,7 @@ export default function PanelShell({
     >
       <div className="panel-shell-header">{state.panelType}</div>
       <div className="panel-shell-body">
-        {state.panelType === "cmatrix" ? <CmatrixCanvas /> : PLACEHOLDER_BODY.tetris}
+        {state.panelType === "cmatrix" ? <CmatrixCanvas /> : <TetrisCanvas />}
       </div>
       {isMobile && (
         <button
