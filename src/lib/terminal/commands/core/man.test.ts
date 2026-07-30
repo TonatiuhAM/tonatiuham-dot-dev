@@ -69,6 +69,14 @@ describe("man", () => {
     });
   });
 
+  it("describes tetris as a self-playing/bot-driven demo, never as jugable (D-01/D-02/D-03)", () => {
+    const ctx = makeTestContext();
+    const result = man.execute(["tetris"], "", ctx);
+    expect(result.kind).toBe("text");
+    const content = (result as { kind: "text"; content: string }).content;
+    expect(content.toLowerCase()).not.toContain("jugable");
+  });
+
   it.each(ALL_MAN_COMMANDS)("has a manual page for '%s'", (name) => {
     const ctx = makeTestContext();
     const result = man.execute([name], "", ctx);

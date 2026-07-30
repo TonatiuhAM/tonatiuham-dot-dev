@@ -3,7 +3,7 @@ import type { Command } from "../types";
 
 export const tetris: Command = {
   name: "tetris",
-  description: "Playable Tetris in the terminal",
+  description: "Self-playing Tetris demo (bot-driven, no input)",
   execute(_args, _stdin, _ctx) {
     return { kind: "panel", panelType: "tetris" };
   },

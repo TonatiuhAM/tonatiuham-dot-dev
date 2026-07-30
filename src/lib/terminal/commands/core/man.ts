@@ -121,7 +121,7 @@ const MAN_PAGES: Record<string, ManPage> = {
   tetris: {
     usage: "tetris",
     description:
-      "Abre un panel lateral con Tetris jugable. No admite pipes ni redirección.",
+      "Abre un panel lateral con una demo de Tetris que se juega sola (bot). No admite pipes ni redirección.",
     examples: ["tetris"],
   },
   about: {
