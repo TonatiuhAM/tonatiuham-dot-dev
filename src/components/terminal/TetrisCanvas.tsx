@@ -12,6 +12,7 @@
 import { useEffect, useRef } from "react";
 import { initGameStep, stepGame, type GameStepState } from "./tetrisGameStep";
 import { PIECE_SHAPES, PIECE_TYPES } from "./tetrisEngine";
+import { computeCellSize } from "./computeCellSize";
 
 // Logical game-step rate: throttles stepGame() calls to ~10/sec regardless
 // of display refresh rate. Painting still happens every rAF frame (smoother
@@ -52,7 +53,7 @@ function paintBoard(
   const gridWidth = state.grid[0]?.length ?? 0;
   if (gridWidth === 0 || gridHeight === 0) return;
 
-  const cellSize = Math.min(width / gridWidth, height / gridHeight);
+  const cellSize = computeCellSize(width, height, gridWidth, gridHeight);
   const offsetX = (width - cellSize * gridWidth) / 2;
   const offsetY = (height - cellSize * gridHeight) / 2;
 

@@ -242,13 +242,12 @@
 
 /* UI-05: solid blinking block cursor via pure CSS. The real <input> is made
    fully invisible and stretched to cover the whole line (below) so it can
-   still receive focus/typing/clicks; what's actually painted is
-   .terminal-input-mirror (a plain span showing the same value) followed by
-   .cursor-block — so the block always tracks the end of the *rendered*
-   text, not a fixed offset determined by the native input's own box width
-   (the previous bug). Cursor always sits after the trailing edge rather
-   than tracking an arbitrary mid-string caret position (accepted
-   simplification, see RESEARCH.md). */
+   still receive focus/typing/clicks; what's actually painted is two
+   .terminal-input-mirror spans (the value split at the real caret index via
+   splitAtCursor, D-04) with .cursor-block rendered between them — so the
+   block visually tracks the native <input>'s actual caret position on
+   Left/Right/Home/End/click/select, not just a fixed offset at end-of-text
+   (the previous bug/simplification). */
 .terminal-input-wrapper {
   position: relative;
   display: inline-flex;

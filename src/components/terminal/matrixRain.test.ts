@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMatrixRainState, MATRIX_GREEN, paintMatrixRain, tickMatrixRain } from "./matrixRain";
+import {
+  computeFontSize,
+  createMatrixRainState,
+  DESKTOP_FONT_SIZE,
+  MATRIX_GREEN,
+  MOBILE_FONT_SIZE,
+  paintMatrixRain,
+  tickMatrixRain,
+} from "./matrixRain";
 
 describe("createMatrixRainState", () => {
   it("computes columnCount as floor(canvasWidth / fontSize) and initializes that many columns", () => {
@@ -55,6 +63,18 @@ describe("tickMatrixRain", () => {
     const canvasHeightInRows = 100;
     expect(() => tickMatrixRain(state, canvasHeightInRows, rng)).not.toThrow();
     expect(canvasHeightInRows).toBe(100);
+  });
+});
+
+describe("computeFontSize", () => {
+  it("returns DESKTOP_FONT_SIZE (16) when isMobile is false", () => {
+    expect(computeFontSize(false)).toBe(DESKTOP_FONT_SIZE);
+    expect(DESKTOP_FONT_SIZE).toBe(16);
+  });
+
+  it("returns MOBILE_FONT_SIZE (10) when isMobile is true, so more/denser columns render on a narrow phone viewport", () => {
+    expect(computeFontSize(true)).toBe(MOBILE_FONT_SIZE);
+    expect(MOBILE_FONT_SIZE).toBe(10);
   });
 });
 

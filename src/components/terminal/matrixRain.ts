@@ -28,6 +28,17 @@ export interface MatrixRainState {
   charset: string;
 }
 
+// D-02: mobile's full-view panel replacement gives the rain a narrow but
+// tall viewport where the desktop font size reads as a few oversized
+// glyphs — a smaller mobile font size packs in more/denser columns so the
+// effect still reads as "rain" rather than a handful of giant characters.
+export const DESKTOP_FONT_SIZE = 16;
+export const MOBILE_FONT_SIZE = 10;
+
+export function computeFontSize(isMobile: boolean): number {
+  return isMobile ? MOBILE_FONT_SIZE : DESKTOP_FONT_SIZE;
+}
+
 // Computes column count from canvas width / fontSize and seeds each
 // column's starting row. A small stagger (column index modulo a handful of
 // rows) is used instead of a bare `0` for every column so the very first
