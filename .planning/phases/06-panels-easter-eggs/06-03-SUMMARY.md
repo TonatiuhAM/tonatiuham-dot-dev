@@ -116,3 +116,16 @@ None - no external service configuration required.
 ---
 *Phase: 06-panels-easter-eggs*
 *Completed: 2026-07-29 (Tasks 1-2 fully done; Task 3 code committed, checkpoint pending)*
+
+## Self-Check: PASSED
+
+All created/modified files verified present on disk:
+- `src/components/terminal/matrixRain.ts` — FOUND
+- `src/components/terminal/matrixRain.test.ts` — FOUND
+- `src/components/terminal/CmatrixCanvas.tsx` — FOUND
+- `src/components/terminal/PanelShell.tsx` — FOUND
+- `src/styles/theme.css` — FOUND
+- `.planning/phases/06-panels-easter-eggs/06-03-SUMMARY.md` — FOUND
+
+All claimed commit hashes verified present in `git log`:
+- `752ae98`, `21a7f92`, `1bd9c28`, `aa0c57b`, `699ea3c` — all FOUND
