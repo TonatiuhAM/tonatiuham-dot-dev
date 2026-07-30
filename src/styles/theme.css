@@ -244,10 +244,12 @@
    fully invisible and stretched to cover the whole line (below) so it can
    still receive focus/typing/clicks; what's actually painted is two
    .terminal-input-mirror spans (the value split at the real caret index via
-   splitAtCursor, D-04) with .cursor-block rendered between them — so the
-   block visually tracks the native <input>'s actual caret position on
-   Left/Right/Home/End/click/select, not just a fixed offset at end-of-text
-   (the previous bug/simplification). */
+   splitAtCursor, D-04) with .cursor-block overlaying the single character at
+   the caret position (not an extra empty cell) between them — so the block
+   visually tracks the native <input>'s actual caret position on
+   Left/Right/Home/End/click/select without shifting the rest of the line,
+   and the character underneath stays visible at all times (only the
+   inverted-highlight blinks). */
 .terminal-input-wrapper {
   position: relative;
   display: inline-flex;
@@ -280,13 +282,21 @@
   display: inline-block;
   width: 1ch;
   height: 1em;
+  text-align: center;
+  overflow: hidden;
   background: var(--color-fg);
-  animation: blink 1s step-end infinite;
+  color: var(--color-bg);
+  animation: cursor-blink 1s step-end infinite;
 }
 
-@keyframes blink {
+/* Blinks the inverted-highlight state only — the character underneath must
+   stay visible at all times (Especificaciones: "sin alterar el contenido de
+   la pantalla"), matching how every real terminal emulator's block cursor
+   works. */
+@keyframes cursor-blink {
   50% {
-    opacity: 0;
+    background: transparent;
+    color: var(--color-fg);
   }
 }
 
