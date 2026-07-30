@@ -20,4 +20,10 @@ describe("tetris", () => {
       panelType: "tetris",
     });
   });
+
+  it("describes tetris as a self-playing/bot-driven demo, never as playable/jugable (D-01/D-02/D-03)", () => {
+    const description = tetris.description.toLowerCase();
+    expect(description).not.toContain("jugable");
+    expect(description).not.toContain("playable");
+  });
 });
