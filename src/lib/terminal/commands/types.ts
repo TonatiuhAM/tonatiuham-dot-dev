@@ -29,7 +29,17 @@ export type LineVariant =
 // executor/renderer. `pager`/`panel` aren't consumed until later phases, but
 // the full union is defined now so those phases don't need a breaking change.
 export type CommandResult =
-  | { kind: "text"; content: string; entries?: { text: string; variant: LineVariant }[] }
+  | {
+      kind: "text";
+      content: string;
+      entries?: { text: string; variant: LineVariant }[];
+      // Generic, command-agnostic timed-scrollback-animation mechanism: when
+      // present and non-empty, useTerminal.ts's submit() dispatches each
+      // frame's lines as a separate timed APPEND_LINES via scheduleFrames.ts
+      // instead of the normal single-shot commandResultToLines path. Not
+      // named `slFrames` — any future command can reuse this (D-06).
+      frames?: { text: string; variant: LineVariant }[][];
+    }
   | { kind: "pager"; content: string; filename: string; rendered: boolean }
   | { kind: "panel"; panelType: "cmatrix" | "tetris" }
   | { kind: "clear" }
