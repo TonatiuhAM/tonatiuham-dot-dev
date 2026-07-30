@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { makeTestVFS } from "../../vfs/test-helpers";
+import { makeTestTree, makeTestVFS } from "../../vfs/test-helpers";
+import { VFS } from "../../vfs/vfs";
 import { buildEntries, ls } from "./ls";
 import type { VFSNode } from "../../vfs/nodes";
 import type { TerminalContext } from "../types";
@@ -104,6 +105,26 @@ describe("ls", () => {
     const first = ls.execute([], "", ctx);
     const second = ls.execute([], "", ctx);
     expect(first).toEqual(second);
+  });
+
+  it("prepends the directory's listingMessage before the listing when set (EGG-07)", () => {
+    const tree = makeTestTree();
+    const home = tree.children["home"];
+    if (home?.type !== "dir") throw new Error("fixture broken");
+    home.children["area51"] = {
+      name: "area51",
+      type: "dir",
+      listingMessage: "¿Sigues aquí?",
+      children: {
+        "warning.txt": { name: "warning.txt", type: "file", content: "x" },
+      },
+    };
+    const vfs = new VFS(tree, ["home", "area51"]);
+    const ctx: TerminalContext = { vfs, print: () => {}, clear: () => {}, history: [] };
+    const result = ls.execute([], "", ctx);
+    if (result.kind !== "text") throw new Error("expected text result");
+    expect(result.entries?.[0]).toEqual({ text: "¿Sigues aquí?", variant: "default" });
+    expect(result.content.startsWith("¿Sigues aquí?\n")).toBe(true);
   });
 
   it("returns a translated not-found error for a missing path", () => {

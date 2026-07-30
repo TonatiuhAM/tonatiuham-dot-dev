@@ -17,9 +17,28 @@ const files = import.meta.glob<MarkdownInstance<Record<string, unknown>>>(
 // asset lives under public/, served statically by Astro.
 const binaryFiles = import.meta.glob("../../../content/vfs/**/*.pdf");
 
+// Raw-text trap content (`_traps/`) — separate from the `.md` glob above
+// because these files carry no Astro frontmatter to strip; `?raw` returns
+// the exact on-disk bytes as a plain string (RESEARCH.md Pitfall 2). Kept as
+// its own glob call rather than merging into the `.md` pattern's brace
+// group, so the `.md` loop's `mod.rawContent()` call stays untouched.
+const textFiles = import.meta.glob<string>("../../../content/vfs/**/*.txt", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+
 // Used only to strip the glob-relative prefix from returned keys — never
 // passed into import.meta.glob itself.
 const GLOB_PREFIX = "../../../content/vfs/";
+
+// `_traps/` is an on-disk-only organizational segment (keeps trap content
+// grouped in one place) that must never appear in the VFS path a user sees
+// (Especificaciones/vfs.md — traps live directly under /home/). Stripped
+// from every glob loop's computed segments (D-05).
+function stripTrapsSegment(segments: string[]): string[] {
+  return segments.filter((seg) => seg !== "_traps");
+}
 
 // Dotfile convention: an on-disk name starting with "." becomes a hidden VFS
 // node (omitted by `ls`/`tree`, visible via `ls -a`), matching the spec's
@@ -69,7 +88,7 @@ export async function buildTree(): Promise<DirNode> {
 
   for (const [key, mod] of Object.entries(files)) {
     const relative = key.startsWith(GLOB_PREFIX) ? key.slice(GLOB_PREFIX.length) : key;
-    const segments = relative.split("/"); // e.g. ["home", "tonatiuham", "README.md"]
+    const segments = stripTrapsSegment(relative.split("/")); // e.g. ["home", "tonatiuham", "README.md"]
     const cursor = walkToParent(root, segments);
 
     const filename = segments[segments.length - 1];
@@ -77,6 +96,24 @@ export async function buildTree(): Promise<DirNode> {
       name: filename,
       type: "file",
       content: stripSurroundingBlankLines(mod.rawContent()), // frontmatter stripped by Astro; blank-line residue trimmed here
+    };
+    if (isHiddenName(filename)) fileNode.hidden = true;
+    cursor.children[filename] = fileNode;
+  }
+
+  // Raw-text trap files (`_traps/**/*.txt`) — same walk/hidden shape as the
+  // `.md` loop above, but content is used verbatim (no frontmatter to strip,
+  // RESEARCH.md Pitfall 7 — `.trimEnd()` only, never `stripSurroundingBlankLines`).
+  for (const [key, raw] of Object.entries(textFiles)) {
+    const relative = key.startsWith(GLOB_PREFIX) ? key.slice(GLOB_PREFIX.length) : key;
+    const segments = stripTrapsSegment(relative.split("/"));
+    const cursor = walkToParent(root, segments);
+
+    const filename = segments[segments.length - 1];
+    const fileNode: FileNode = {
+      name: filename,
+      type: "file",
+      content: raw.trimEnd(),
     };
     if (isHiddenName(filename)) fileNode.hidden = true;
     cursor.children[filename] = fileNode;
@@ -116,6 +153,38 @@ export async function buildTree(): Promise<DirNode> {
     };
     home.children["cmatrix"] = cmatrixNode;
     home.children["tetris"] = tetrisNode;
+
+    // `.secret-files` hidden-rename (RESEARCH.md Pitfall 1): a literal
+    // dot-prefixed directory segment is invisible to import.meta.glob in
+    // this Vite version, so Task 1 authored the on-disk trap directory as
+    // `secret-files` (no dot). The dot only ever exists in the VFS tree,
+    // applied here as a post-process rename after the glob loops finish.
+    const secretFiles = home.children["secret-files"];
+    if (secretFiles?.type === "dir") {
+      delete home.children["secret-files"];
+      secretFiles.name = ".secret-files";
+      secretFiles.hidden = true;
+      home.children[".secret-files"] = secretFiles;
+    }
+
+    // area51 4-level escalating `listingMessage` (EGG-07) — locked copy from
+    // 06-UI-SPEC.md's Copywriting Contract, one string per nesting level.
+    const area51 = home.children["area51"];
+    if (area51?.type === "dir") {
+      area51.listingMessage = "¿Sigues aquí?";
+      const noEntrar = area51.children["no-entrar"];
+      if (noEntrar?.type === "dir") {
+        noEntrar.listingMessage = "En serio, da la vuelta";
+        const deVerdad = noEntrar.children["de-verdad"];
+        if (deVerdad?.type === "dir") {
+          deVerdad.listingMessage = "Última oportunidad...";
+          const ultimaAdvertencia = deVerdad.children["ultima-advertencia"];
+          if (ultimaAdvertencia?.type === "dir") {
+            ultimaAdvertencia.listingMessage = "Ok, tú te lo buscaste";
+          }
+        }
+      }
+    }
   }
 
   return root;

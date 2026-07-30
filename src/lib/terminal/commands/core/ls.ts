@@ -65,6 +65,18 @@ export const ls: Command = {
     const dirSegments = pathArg !== undefined ? resolvePath(cwdSegments, pathArg) : cwdSegments;
     const dirPath = "/" + dirSegments.join("/");
     const entries = buildLongEntries(result.nodes, showHidden, dirPath);
+
+    // Escalating trap-directory warning (EGG-07) — prepended ahead of the
+    // listing so it always reads above the file/dir rows. Known accepted
+    // limitation: resolve() checks the overlay before the readonly tree, so
+    // a future touch/redirect write at the exact same path would shadow the
+    // readonly DirNode.listingMessage; no write command exists yet, so this
+    // isn't currently reachable.
+    const targetNode = ctx.vfs.resolve(pathArg ?? ".");
+    if (targetNode?.type === "dir" && targetNode.listingMessage) {
+      entries.unshift({ text: targetNode.listingMessage, variant: "default" });
+    }
+
     return { kind: "text", content: entries.map((e) => e.text).join("\n"), entries };
   },
 };
