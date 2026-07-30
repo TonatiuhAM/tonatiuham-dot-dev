@@ -34,7 +34,7 @@ const SECTIONS: ReadonlyArray<{ header: string; names: string[] }> = [
   },
   {
     header: "Easter Eggs",
-    names: ["cmatrix", "tetris"],
+    names: ["cmatrix", "tetris", "sl", "cowsay", "sudo"],
   },
 ];
 
