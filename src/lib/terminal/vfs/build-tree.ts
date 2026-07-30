@@ -153,6 +153,38 @@ export async function buildTree(): Promise<DirNode> {
     };
     home.children["cmatrix"] = cmatrixNode;
     home.children["tetris"] = tetrisNode;
+
+    // `.secret-files` hidden-rename (RESEARCH.md Pitfall 1): a literal
+    // dot-prefixed directory segment is invisible to import.meta.glob in
+    // this Vite version, so Task 1 authored the on-disk trap directory as
+    // `secret-files` (no dot). The dot only ever exists in the VFS tree,
+    // applied here as a post-process rename after the glob loops finish.
+    const secretFiles = home.children["secret-files"];
+    if (secretFiles?.type === "dir") {
+      delete home.children["secret-files"];
+      secretFiles.name = ".secret-files";
+      secretFiles.hidden = true;
+      home.children[".secret-files"] = secretFiles;
+    }
+
+    // area51 4-level escalating `listingMessage` (EGG-07) — locked copy from
+    // 06-UI-SPEC.md's Copywriting Contract, one string per nesting level.
+    const area51 = home.children["area51"];
+    if (area51?.type === "dir") {
+      area51.listingMessage = "¿Sigues aquí?";
+      const noEntrar = area51.children["no-entrar"];
+      if (noEntrar?.type === "dir") {
+        noEntrar.listingMessage = "En serio, da la vuelta";
+        const deVerdad = noEntrar.children["de-verdad"];
+        if (deVerdad?.type === "dir") {
+          deVerdad.listingMessage = "Última oportunidad...";
+          const ultimaAdvertencia = deVerdad.children["ultima-advertencia"];
+          if (ultimaAdvertencia?.type === "dir") {
+            ultimaAdvertencia.listingMessage = "Ok, tú te lo buscaste";
+          }
+        }
+      }
+    }
   }
 
   return root;
