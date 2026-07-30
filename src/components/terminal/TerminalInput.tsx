@@ -3,13 +3,15 @@
 // Cursor positioning: the real <input> is made fully invisible (opacity: 0)
 // and absolutely positioned to cover the whole prompt line — it still
 // receives focus/typing/click normally, it's just not what's painted. What
-// *is* painted is `value` mirrored into a plain text span, with the block
-// cursor rendered immediately after it. This makes the block track the end
-// of the typed text as it grows, instead of sitting at a fixed offset
-// determined by the native input's own (unrelated) box width — the accepted
-// simplification from Especificaciones/diseno-general.md is that the cursor
-// always sits at end-of-text, never mid-string, so a plain trailing span is
-// sufficient (no need to track the native caret's mid-string index).
+// *is* painted is `value` split at the real caret index (splitAtCursor,
+// D-04) into a `before` span, the block cursor, then an `after` span — so
+// the visual block tracks the native <input>'s actual selectionStart on
+// Left/Right/Home/End/click/select, not just append-at-end. `cursorPos`
+// state is kept in sync on every native key event that can move the caret
+// (onKeyUp — the native selectionStart has not moved yet at onKeyDown time)
+// and on click/select, plus explicitly set to end-of-value after every
+// imperative setValue-only path (history recall, Tab completion) and to 0
+// after Enter clears the input, matching real-shell behavior.
 //
 // Desktop-only autofocus (Especificaciones/diseno-general.md "Mobile UX"):
 // a real mouse/hover-capable pointer is what "desktop" means here — a
@@ -22,6 +24,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 
 import { computeCompletion } from "../../lib/terminal/completion/computeCompletion";
 import type { VFS } from "../../lib/terminal/vfs/vfs";
 import { useIsMobile } from "./hooks/useIsMobile";
+import { splitAtCursor } from "./splitAtCursor";
 
 // Imperative action surface exposed via `actionsRef`, so a UI trigger other
 // than a physical keypress (Plan 05-02's mobile ChipBar Tab/history buttons)
@@ -66,9 +69,17 @@ export default function TerminalInput({
   actionsRef?: RefObject<TerminalInputHandle | null>;
 }) {
   const [value, setValue] = useState("");
+  const [cursorPos, setCursorPos] = useState(0);
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = externalRef ?? ownRef;
   const isMobile = useIsMobile();
+
+  // Reads the native caret position after the browser has already applied
+  // whatever moved it (keyup, click, or a selection change) and mirrors it
+  // into cursorPos state for splitAtCursor to render against.
+  function syncCursor(el: HTMLInputElement) {
+    setCursorPos(el.selectionStart ?? el.value.length);
+  }
 
   useEffect(() => {
     function tryFocus() {
@@ -92,12 +103,21 @@ export default function TerminalInput({
 
   function recallPrev() {
     const recalled = historyPrev();
-    if (recalled !== undefined) setValue(recalled);
+    // History recall is an imperative setValue-only path (no native key
+    // event moves the caret) — real shells always land recalled text with
+    // the caret at the end, so set cursorPos to match explicitly.
+    if (recalled !== undefined) {
+      setValue(recalled);
+      setCursorPos(recalled.length);
+    }
   }
 
   function recallNext() {
     const recalled = historyNext();
-    if (recalled !== undefined) setValue(recalled);
+    if (recalled !== undefined) {
+      setValue(recalled);
+      setCursorPos(recalled.length);
+    }
   }
 
   // Mirrors real bash: unique match completes silently in-place, ambiguous
@@ -108,7 +128,10 @@ export default function TerminalInput({
     if (vfs === null) return;
     const result = computeCompletion(value, vfs);
     if (result.type === "unique") {
+      // Another imperative setValue-only path — completed text always lands
+      // with the caret at the end, matching real-shell behavior.
       setValue(result.completedInput);
+      setCursorPos(result.completedInput.length);
     } else if (result.type === "ambiguous") {
       onAmbiguousCompletion?.(result.candidates);
     }
@@ -119,6 +142,7 @@ export default function TerminalInput({
       onSubmit(value);
       onHistoryReset?.();
       setValue("");
+      setCursorPos(0);
       return;
     }
     if (e.key === "ArrowUp") {
@@ -150,16 +174,25 @@ export default function TerminalInput({
     };
   }
 
+  const { before, after } = splitAtCursor(value, cursorPos);
+
   return (
     <span className="terminal-input-wrapper">
-      <span className="terminal-input-mirror">{value}</span>
+      <span className="terminal-input-mirror">{before}</span>
       <span className="cursor-block" />
+      <span className="terminal-input-mirror">{after}</span>
       <input
         ref={inputRef}
         className="terminal-input"
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          syncCursor(e.currentTarget);
+        }}
         onKeyDown={handleKeyDown}
+        onKeyUp={(e) => syncCursor(e.currentTarget)}
+        onClick={(e) => syncCursor(e.currentTarget)}
+        onSelect={(e) => syncCursor(e.currentTarget)}
         autoComplete="off"
         spellCheck={false}
         aria-label="Terminal command input"
