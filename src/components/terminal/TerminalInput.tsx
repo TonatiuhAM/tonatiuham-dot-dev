@@ -4,8 +4,9 @@
 // and absolutely positioned to cover the whole prompt line — it still
 // receives focus/typing/click normally, it's just not what's painted. What
 // *is* painted is `value` split at the real caret index (splitAtCursor,
-// D-04) into a `before` span, the block cursor, then an `after` span — so
-// the visual block tracks the native <input>'s actual selectionStart on
+// D-04) into a `before` span, the block cursor overlaying the character at
+// the caret (`atChar`), then an `after` span with that character consumed —
+// so the visual block tracks the native <input>'s actual selectionStart on
 // Left/Right/Home/End/click/select, not just append-at-end. `cursorPos`
 // state is kept in sync on every native key event that can move the caret
 // (onKeyUp — the native selectionStart has not moved yet at onKeyDown time)
@@ -174,12 +175,12 @@ export default function TerminalInput({
     };
   }
 
-  const { before, after } = splitAtCursor(value, cursorPos);
+  const { before, atChar, after } = splitAtCursor(value, cursorPos);
 
   return (
     <span className="terminal-input-wrapper">
       <span className="terminal-input-mirror">{before}</span>
-      <span className="cursor-block" />
+      <span className="cursor-block">{atChar}</span>
       <span className="terminal-input-mirror">{after}</span>
       <input
         ref={inputRef}
