@@ -9,11 +9,13 @@ import type { PanelData } from "./hooks/terminalReducer";
 import { usePanelKeys } from "./hooks/usePanelKeys";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { computeSwipeClose } from "./computeSwipeClose";
+import CmatrixCanvas from "./CmatrixCanvas";
 
 // Locked verbatim from 05-UI-SPEC.md's Copywriting Contract — do not
-// paraphrase.
-const PLACEHOLDER_BODY: Record<"cmatrix" | "tetris", string> = {
-  cmatrix: "cmatrix: la lluvia de código real llega en la Fase 6, todavia no hay nada que ver aqui",
+// paraphrase. `cmatrix`'s entry is gone: Plan 06-03 replaces it with a real
+// <CmatrixCanvas/> render below. `tetris` stays a placeholder until Plan
+// 06-05 replaces it with the real self-playing bot.
+const PLACEHOLDER_BODY: Record<"tetris", string> = {
   tetris: "tetris: el juego real llega en la Fase 6, todavia no hay nada que ver aqui",
 };
 
@@ -98,7 +100,9 @@ export default function PanelShell({
       className={isMobile ? "panel-shell panel-shell--mobile" : "panel-shell"}
     >
       <div className="panel-shell-header">{state.panelType}</div>
-      <div className="panel-shell-body">{PLACEHOLDER_BODY[state.panelType]}</div>
+      <div className="panel-shell-body">
+        {state.panelType === "cmatrix" ? <CmatrixCanvas /> : PLACEHOLDER_BODY.tetris}
+      </div>
       {isMobile && (
         <button
           type="button"

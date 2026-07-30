@@ -619,11 +619,28 @@ body {
   margin-bottom: 8px;
 }
 
-/* Body role. */
+/* Body role. flex: 1 1 auto + min-height: 0 + display: flex mirrors
+   .terminal-output's identical flexbox-overflow-trap fix (see that rule's
+   own comment) — without it, a 100%-sized <canvas> child (CmatrixCanvas,
+   Plan 06-03) collapses toward its own near-zero intrinsic height instead
+   of filling the available body area. */
 .panel-shell-body {
   font-size: 16px;
   line-height: 1.2;
   color: var(--color-fg);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+/* Canvas fill for cmatrix/tetris panel content (Plan 06-03) — explicit
+   width/height/display rather than relying on canvas's default
+   inline-block sizing, which would not stretch to fill .panel-shell-body's
+   flex-allocated space on its own. */
+.panel-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* Mobile-only close button (D-10) — same cyan/44px touch-target convention
