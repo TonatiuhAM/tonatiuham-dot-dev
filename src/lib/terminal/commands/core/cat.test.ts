@@ -38,6 +38,40 @@ describe("cat", () => {
     });
   });
 
+  it("returns the locked attribution text for cat cmatrix (D-08)", () => {
+    const ctx = makeTestContext();
+    const result = cat.execute(["cmatrix"], "", ctx);
+    expect(result).toEqual({
+      kind: "text",
+      content: "cmatrix — inspirado en https://github.com/abishekvashok/cmatrix",
+    });
+  });
+
+  it("returns the locked attribution text for cat tetris (D-09)", () => {
+    const tree = makeTestTree();
+    const home = tree.children["home"];
+    if (home?.type !== "dir") throw new Error("fixture broken");
+    const tonatiuham = home.children["tonatiuham"];
+    if (tonatiuham?.type !== "dir") throw new Error("fixture broken");
+    tonatiuham.children["tetris"] = {
+      name: "tetris",
+      type: "executable",
+      commandName: "tetris",
+    };
+    const vfs = new VFS(tree, ["home", "tonatiuham"]);
+    const ctx: TerminalContext = {
+      vfs,
+      print: () => {},
+      clear: () => {},
+      history: [],
+    };
+    const result = cat.execute(["tetris"], "", ctx);
+    expect(result).toEqual({
+      kind: "text",
+      content: "tetris — inspirado en https://en.wikipedia.org/wiki/Tetris",
+    });
+  });
+
   it("passes through the already-Spanish binary rejection message unwrapped", () => {
     const tree = makeTestTree();
     const home = tree.children["home"];
