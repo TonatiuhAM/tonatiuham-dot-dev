@@ -15,6 +15,8 @@ Que el terminal funcione de verdad: comandos que responden correctamente, un VFS
 - ✓ Scaffold Astro + TypeScript strict — existente
 - ✓ Diseño de specs completo (parser, VFS, comandos, diseño general) — documentado en `Especificaciones/`
 - ✓ FOUN-01 a FOUN-05 — Validado en Phase 1 (Foundation): `@astrojs/react` instalado y wireado, Terminal monta con `client:only="react"` sin hydration mismatches, `buildTree()` lee `src/content/vfs/**/*.md` en build time (probado con Vitest), iOS safe-area (`viewport-fit=cover` + `env(safe-area-inset-bottom)`) implementado
+- ✓ KERN-* — Validado en Phase 2 (Terminal Kernel): lexer/parser/executor pipeline síncrono con early-exit, VFS con overlay de escritura y root restringido, registry de comandos
+- ✓ N1-01 a N1-17, UI-01 a UI-07, VIS-01 a VIS-04 — Validado en Phase 3 (React UI + Level 1 Commands): catálogo completo de 19 comandos registrados y funcionando en navegador real (verificación humana en 3 rondas), `useReducer` con cap de 500 líneas, links XSS-safe, Tokyo Night + JetBrains Mono self-hosted, prompt de 2 líneas fijo abajo estilo Warp con autofocus y scroll-follow
 
 ### Active
 
@@ -121,4 +123,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-15 after Phase 1 (Foundation) completion*
+*Last updated: 2026-07-16 after Phase 3 (React UI + Level 1 Commands) completion*
